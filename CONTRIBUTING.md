@@ -103,7 +103,9 @@ make pre-commit
 
 ### 5. Create a Pull Request
 
-Open a pull request on GitHub and follow the [pull request template](.github/PULL_REQUEST_TEMPLATE).
+Open a pull request on GitHub and follow the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+
+Name the PR `[MAHOUT-<issue number>][<Component>] <Short summary>`, where the number is the GitHub issue the PR resolves and the component is one of `Qumat`, `QDP`, `Docs`, `Website`, `CI`, or `Chore`, for example `[MAHOUT-1566][QDP] Fix potential deadlock in stream_encode`.
 
 ---
 
