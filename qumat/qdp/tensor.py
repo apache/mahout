@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Unified tensor facade for backend-native QDP results."""
+"""Unified tensor facade for device-native QDP results."""
 
 from __future__ import annotations
 
@@ -23,27 +23,27 @@ from typing import Any
 
 
 @dataclass
-class QdpTensor:
-    """DLPack-compatible wrapper for backend-native QDP tensor results.
+class QuantumTensor:
+    """DLPack-compatible wrapper for device-native QDP tensor results.
 
-    The Rust/CUDA path and other native backends may return objects whose
-    concrete tensor type is backend-specific.  ``QdpTensor`` preserves that
+    The Rust/CUDA path and other device engines may return objects whose
+    concrete tensor type is device-specific.  ``QuantumTensor`` preserves that
     object in ``value`` while exposing ``__dlpack__`` and ``__dlpack_device__``
     so consumers such as PyTorch can import it without a copy.
 
-    :param value: Backend-native tensor-like object.  It must implement the
+    :param value: Device-native tensor-like object.  It must implement the
         DLPack protocol when converted with ``to_torch()`` or
         ``torch.from_dlpack``.
-    :param backend: Human-readable backend name used in error messages.
+    :param device: Device name (``"cuda"`` or ``"amd"``) that produced ``value``; used in error messages.
     :raises RuntimeError: If ``value`` does not implement the required DLPack
         methods when conversion is attempted.
     """
 
     value: Any
-    backend: str
+    device: str
 
     def __dlpack__(self, stream: int | None = None, **kwargs: Any) -> Any:
-        """Return a DLPack capsule for the wrapped backend tensor.
+        """Return a DLPack capsule for the wrapped device tensor.
 
         :param stream: Optional consumer stream to pass through to the wrapped
             tensor's ``__dlpack__`` implementation.
@@ -55,7 +55,7 @@ class QdpTensor:
         """
         if not hasattr(self.value, "__dlpack__"):
             raise RuntimeError(
-                f"Backend '{self.backend}' returned object without __dlpack__ support: "
+                f"Device '{self.device}' returned object without __dlpack__ support: "
                 f"{type(self.value)!r}"
             )
         if stream is None:
@@ -71,7 +71,7 @@ class QdpTensor:
         """
         if not hasattr(self.value, "__dlpack_device__"):
             raise RuntimeError(
-                f"Backend '{self.backend}' returned object without __dlpack_device__ support: "
+                f"Device '{self.device}' returned object without __dlpack_device__ support: "
                 f"{type(self.value)!r}"
             )
         return self.value.__dlpack_device__()
@@ -79,13 +79,9 @@ class QdpTensor:
     def to_torch(self) -> Any:
         """Convert the wrapped tensor to a PyTorch tensor via DLPack.
 
-        :returns: A ``torch.Tensor`` sharing storage with the backend tensor
-            when the backend's DLPack producer supports zero-copy exchange.
+        :returns: A ``torch.Tensor`` sharing storage with the device tensor
+            when the device's DLPack producer supports zero-copy exchange.
         """
         import torch
 
         return torch.from_dlpack(self)
-
-
-#: Backward-compatible alias for ``QdpTensor``.
-QuantumTensor = QdpTensor

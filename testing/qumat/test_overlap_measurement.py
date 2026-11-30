@@ -18,7 +18,7 @@
 import numpy as np
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config
 
@@ -30,7 +30,7 @@ class TestOverlapMeasurement:
     def test_identical_zero_states(self, backend_name):
         """Test overlap measurement with two identical |0> states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         overlap = qumat.measure_overlap(qubit1=1, qubit2=2, ancilla_qubit=0)
         assert overlap > 0.95
@@ -38,7 +38,7 @@ class TestOverlapMeasurement:
     def test_identical_one_states(self, backend_name):
         """Test overlap measurement with two identical |1> states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_pauli_x_gate(1)
         qumat.apply_pauli_x_gate(2)
@@ -48,7 +48,7 @@ class TestOverlapMeasurement:
     def test_orthogonal_states(self, backend_name):
         """Test overlap measurement with orthogonal states |0> and |1>."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_pauli_x_gate(2)
         overlap = qumat.measure_overlap(qubit1=1, qubit2=2, ancilla_qubit=0)
@@ -57,7 +57,7 @@ class TestOverlapMeasurement:
     def test_identical_plus_states(self, backend_name):
         """Test overlap measurement with two identical |+> states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_hadamard_gate(1)
         qumat.apply_hadamard_gate(2)
@@ -67,7 +67,7 @@ class TestOverlapMeasurement:
     def test_plus_minus_states(self, backend_name):
         """Test overlap measurement with |+> and |-> states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_hadamard_gate(1)
         qumat.apply_pauli_x_gate(2)
@@ -78,7 +78,7 @@ class TestOverlapMeasurement:
     def test_partial_overlap_states(self, backend_name):
         """Test overlap measurement with states having partial overlap."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_hadamard_gate(1)
         overlap = qumat.measure_overlap(qubit1=1, qubit2=2, ancilla_qubit=0)
@@ -87,7 +87,7 @@ class TestOverlapMeasurement:
     def test_rotated_states(self, backend_name):
         """Test overlap measurement with rotated states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_ry_gate(1, np.pi / 4)
         qumat.apply_ry_gate(2, np.pi / 4)
@@ -97,7 +97,7 @@ class TestOverlapMeasurement:
     def test_different_rotated_states(self, backend_name):
         """Test overlap measurement with differently rotated states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
         qumat.apply_ry_gate(1, np.pi / 4)
         qumat.apply_ry_gate(2, np.pi / 2)
@@ -108,7 +108,7 @@ class TestOverlapMeasurement:
     def test_entangled_states_same(self, backend_name):
         """Test overlap measurement with identical entangled states (Bell states)."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=5)
         qumat.apply_hadamard_gate(1)
         qumat.apply_cnot_gate(1, 2)
@@ -121,13 +121,13 @@ class TestOverlapMeasurement:
         """Test overlap measurement with different ancilla qubit positions."""
         backend_config = get_backend_config(backend_name)
 
-        qumat1 = QuMat(backend_config)
+        qumat1 = Circuit(backend_config)
         qumat1.create_empty_circuit(num_qubits=4)
         qumat1.apply_hadamard_gate(1)
         qumat1.apply_hadamard_gate(2)
         overlap1 = qumat1.measure_overlap(qubit1=1, qubit2=2, ancilla_qubit=0)
 
-        qumat2 = QuMat(backend_config)
+        qumat2 = Circuit(backend_config)
         qumat2.create_empty_circuit(num_qubits=4)
         qumat2.apply_hadamard_gate(0)
         qumat2.apply_hadamard_gate(1)
@@ -146,7 +146,7 @@ class TestOverlapMeasurementConsistency:
         results = {}
         for backend_name in TESTING_BACKENDS:
             backend_config = get_backend_config(backend_name)
-            qumat = QuMat(backend_config)
+            qumat = Circuit(backend_config)
             qumat.create_empty_circuit(num_qubits=3)
             results[backend_name] = qumat.measure_overlap(
                 qubit1=1, qubit2=2, ancilla_qubit=0

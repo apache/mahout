@@ -12,10 +12,10 @@ This page explains the core concepts behind QDP (Quantum Data Plane): the archit
 
 At a high level, QDP is organized as layered components:
 
-- **Python API (Qumat)**: `qumat_qdp` is the Python package; `qumat.qdp` re-exports its `QdpEngine` and `QuantumTensor`.
+- **Python API (Qumat)**: `qumat.qdp` is the Python package, shipped inside the `qumat` wheel. `Encoder(device=...)` selects the GPU platform.
 - **Python native extension (PyO3)**: `qdp/qdp-python` builds the `_qdp` module, bridging Python ↔ Rust and implementing Python-side DLPack (`__dlpack__`).
-- **Rust core**: `qdp/qdp-core` contains the engine (`QdpEngine`), encoder implementations, IO readers, GPU pipelines, and DLPack export.
-- **CUDA kernels**: `qdp/qdp-kernels` provides the CUDA kernels invoked by the Rust encoders.
+- **Rust core**: `qdp/qdp-core` contains the engine (`QdpEngine`), which owns the GPU device for both encoding and simulation, plus encoder implementations, the device-independent gate definitions (`circuit.rs`), the state-vector simulator, IO readers, GPU pipelines, and DLPack export.
+- **CUDA kernels**: `qdp/qdp-kernels` provides the CUDA kernels invoked by the Rust encoders, plus the gate and sampling kernels (`simulate.cu`) behind `Circuit(backend="qdp")`.
 
 Data flow (conceptual):
 

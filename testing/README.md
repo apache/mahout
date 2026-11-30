@@ -26,7 +26,7 @@ This directory contains the unified test suite for Apache Mahout, covering both 
 testing/
 ├── qumat/              # Qumat backend tests
 ├── qdp/                # QDP tests (GPU-required)
-├── qdp_python/         # Pure-Python qumat_qdp tests, run from source
+├── qdp_python/         # Pure-Python qumat.qdp tests (no GPU needed)
 ├── utils/              # Shared test utilities
 └── conftest.py         # Pytest configuration and fixtures
 ```

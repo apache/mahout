@@ -20,6 +20,8 @@ from importlib import import_module
 import numpy as np
 import pytest
 
+from qumat import backend_api
+
 from ..utils import TESTING_BACKENDS
 from ..utils.qumat_helpers import get_qumat_example_final_state_vector
 
@@ -49,6 +51,12 @@ class TestFinalQuantumStates:
             qumat_backend_config, initial_ket_str
         )
 
+        # The native vector is in the framework's own bit order; Qumat returns
+        # one order on every backend.
+        native_example_vector = backend_api.state_to_qumat_order(
+            import_module(f"qumat.{backend_name}_backend"), native_example_vector, 3
+        )
+
         # Compare final state vectors from QuMat vs. native implementation
         np.testing.assert_array_equal(
             qumat_example_vector,
@@ -74,4 +82,11 @@ class TestFinalQuantumStatesConsistency:
             )
             results[backend_name] = get_qumat_example_final_state_vector(
                 qumat_backend_config, initial_ket_str
+            )
+
+        reference = np.asarray(results[TESTING_BACKENDS[0]])
+        for backend_name in TESTING_BACKENDS[1:]:
+            overlap = abs(np.vdot(reference, np.asarray(results[backend_name])))
+            assert overlap == pytest.approx(1.0, abs=1e-6), (
+                f"{backend_name} disagrees with {TESTING_BACKENDS[0]}"
             )

@@ -15,7 +15,8 @@
 # limitations under the License.
 
 import pytest
-from qumat_qdp import QuantumDataLoader
+
+from qumat.qdp import QuantumDataLoader
 
 
 @pytest.mark.parametrize(
@@ -51,7 +52,7 @@ def test_mixed_case_encoding_reaches_backend_normalized(
 ) -> None:
     from types import SimpleNamespace
 
-    from qumat_qdp import loader as loader_mod
+    from qumat.qdp import loader as loader_mod
 
     seen: dict[str, str] = {}
 

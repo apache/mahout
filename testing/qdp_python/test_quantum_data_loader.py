@@ -23,10 +23,10 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 if TYPE_CHECKING:
-    from qumat_qdp.loader import QuantumDataLoader as QuantumDataLoaderType
+    from qumat.qdp.loader import QuantumDataLoader as QuantumDataLoaderType
 
 try:
-    from qumat_qdp.loader import QuantumDataLoader
+    from qumat.qdp.loader import QuantumDataLoader
 except ImportError:
     QuantumDataLoader: type[QuantumDataLoaderType] | None = None
 

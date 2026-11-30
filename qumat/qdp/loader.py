@@ -20,7 +20,7 @@ Quantum Data Loader: Python builder for Rust-backed batch iterator.
 Usage:
 
 ```python
-from qumat_qdp import QuantumDataLoader
+from qumat.qdp import QuantumDataLoader
 
 loader = (QuantumDataLoader(device_id=0).qubits(16).encoding("amplitude")
           .batches(100, size=64).source_synthetic())
@@ -38,8 +38,8 @@ import sys
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from qumat_qdp._native import get_qdp as _get_qdp
-from qumat_qdp.tensor import QdpTensor
+from qumat.qdp._native import get_qdp as _get_qdp
+from qumat.qdp.tensor import QuantumTensor
 
 if TYPE_CHECKING:
     import _qdp
@@ -75,17 +75,17 @@ _SUPPORTED_FILE_EXTS = (
     | _PROTOBUF_FILE_EXTS
 )
 
-# Backend selection literals.
-_BACKEND_CUDA = "cuda"
-_BACKEND_AMD = "amd"
-_BACKEND_AUTO = "auto"
-_VALID_BACKENDS = frozenset({_BACKEND_CUDA, _BACKEND_AMD, _BACKEND_AUTO})
+# Device selection literals.
+_DEVICE_CUDA = "cuda"
+_DEVICE_AMD = "amd"
+_DEVICE_AUTO = "auto"
+_VALID_DEVICES = frozenset({_DEVICE_CUDA, _DEVICE_AMD, _DEVICE_AUTO})
 
 
-def _wrap_batches(batches: Iterator[object], backend: str) -> Iterator[QdpTensor]:
-    """Wrap each backend-native batch in the ``QdpTensor`` facade."""
+def _wrap_batches(batches: Iterator[object], device: str) -> Iterator[QuantumTensor]:
+    """Wrap each device-native batch in the ``QuantumTensor`` facade."""
     for batch in batches:
-        yield QdpTensor(batch, backend=backend)
+        yield QuantumTensor(batch, device=device)
 
 
 def _native_cuda_usable(qdp) -> bool:
@@ -238,11 +238,11 @@ class QuantumDataLoader:
     Builder for batched QDP encoding iterators.
 
     ``QuantumDataLoader`` can generate synthetic input samples or read supported
-    file formats, then encode each batch with the selected backend.  Every
-    backend yields ``QdpTensor`` batches; ``batch.value`` is the backend-native
+    file formats, then encode each batch on the selected device.  Every
+    device yields ``QuantumTensor`` batches; ``batch.value`` is the device-native
     object (a Rust ``_qdp.QuantumTensor`` for ``"cuda"``, a ``torch.Tensor``
-    for ``"amd"``).  The ``"auto"`` backend
-    picks the GPU backend for the host (``"cuda"`` on NVIDIA, ``"amd"`` on AMD
+    for ``"amd"``).  The ``"auto"`` device
+    picks the GPU device for the host (``"cuda"`` on NVIDIA, ``"amd"`` on AMD
     ROCm) and raises when neither is usable.
     """
 
@@ -257,7 +257,7 @@ class QuantumDataLoader:
     ) -> None:
         """Create a loader builder with default synthetic batching settings.
 
-        :param device_id: GPU device ordinal (CUDA or ROCm, per the backend).
+        :param device_id: GPU device ordinal (CUDA or ROCm, per the device).
         :param num_qubits: Number of qubits in each encoded output state.
         :param batch_size: Number of samples per emitted batch.
         :param total_batches: Maximum number of batches to emit.
@@ -286,10 +286,10 @@ class QuantumDataLoader:
         self._synthetic_requested = False  # set True only by source_synthetic()
         self._file_requested = False
         self._null_handling: str | None = None
-        # None -> backend default: float32 for synthetic data, float64 (lossless)
+        # None -> device default: float32 for synthetic data, float64 (lossless)
         # for file sources.
         self._dtype: str | None = None
-        self._backend_name: str = _BACKEND_CUDA
+        self._device_name: str = _DEVICE_CUDA
 
     def qubits(self, n: int) -> QuantumDataLoader:
         """Set the number of qubits used by subsequent encodings.
@@ -314,7 +314,7 @@ class QuantumDataLoader:
         Valid values are ``"amplitude"``, ``"angle"``, ``"basis"``,
         ``"iqp"``, ``"iqp-z"``, and ``"phase"``.  Names are matched
         case-insensitively and normalized to the canonical lowercase spelling
-        before they reach the selected backend.
+        before they reach the selected device.
 
         :param method: Encoding method name.
         :returns: ``self`` for fluent builder chaining.
@@ -338,7 +338,7 @@ class QuantumDataLoader:
 
         Both ``total`` and ``size`` must be positive integers.  For synthetic
         sources, ``total`` is the exact number of generated batches.  For file
-        sources loaded in memory by the AMD backend, iteration stops at the smaller
+        sources loaded in memory by the AMD device, iteration stops at the smaller
         of ``total`` and the number of complete/partial batches available from
         the loaded file.
 
@@ -364,7 +364,7 @@ class QuantumDataLoader:
         Synthetic data is the default when no file source is configured, but
         calling this method records the source choice explicitly.  Use
         ``seed()`` to make generated samples reproducible where the selected
-        backend supports seeded generation.  If ``total_batches`` is provided,
+        device supports seeded generation.  If ``total_batches`` is provided,
         it overrides the current batch count and must be a positive integer.
         Selecting both ``source_synthetic()`` and ``source_file()`` on the same
         loader is rejected when iteration starts.
@@ -389,7 +389,7 @@ class QuantumDataLoader:
 
         Non-streaming native loading accepts ``.parquet``, ``.arrow``,
         ``.feather``, ``.ipc``, ``.npy``, ``.pt``, ``.pth``, and ``.pb`` files.
-        The AMD backend supports only ``.npy``, ``.pt``, and ``.pth`` inputs
+        The AMD device supports only ``.npy``, ``.pt``, and ``.pth`` inputs
         because it loads the full tensor into memory before encoding.
         Streaming mode is native-only and currently accepts ``.parquet`` files.
         Remote ``s3://`` and ``gs://`` paths are accepted when the native remote
@@ -450,9 +450,9 @@ class QuantumDataLoader:
         """Set or clear the synthetic data seed.
 
         ``None`` leaves the loader unseeded for the native Rust path and maps to
-        the AMD backend's default deterministic seed.  Integer seeds
+        the AMD device's default deterministic seed.  Integer seeds
         must fit Rust ``u64`` so the same configuration can be passed to the
-        native backend.
+        native device.
 
         :param s: ``None`` or an integer in ``[0, 2**64 - 1]``.
         :returns: ``self`` for fluent builder chaining.
@@ -476,7 +476,7 @@ class QuantumDataLoader:
         Valid policies are ``"fill_zero"`` (replace nulls with zero before
         encoding) and ``"reject"`` (fail on null input).  The policy is passed
         through to Rust file and synthetic loader creation when available.  The
-        AMD backend loaders do not consume this setting because supported
+        AMD device loaders do not consume this setting because supported
         ``.npy``/``.pt``/``.pth`` inputs are loaded as dense tensors.
 
         :param policy: Null handling policy, either ``"fill_zero"`` or
@@ -491,28 +491,48 @@ class QuantumDataLoader:
         self._null_handling = policy
         return self
 
-    def backend(self, name: str) -> QuantumDataLoader:
-        """Set the GPU backend: ``'cuda'``, ``'amd'``, or ``'auto'``.
+    def device(self, name: str) -> QuantumDataLoader:
+        """Set the GPU device: ``'cuda'``, ``'amd'``, or ``'auto'``.
 
         ``'cuda'`` (the default) uses the Rust/CUDA extension on NVIDIA and
         raises if the extension is missing.  ``'amd'`` uses the Triton AMD
         engine and raises if no ROCm runtime is available.
 
-        ``'auto'`` picks the GPU backend for this host: ``'cuda'`` when the
+        ``'auto'`` picks the GPU device for this host: ``'cuda'`` when the
         extension reports a usable CUDA device, otherwise ``'amd'`` when a
-        ROCm runtime is available.  If neither GPU backend is usable,
+        ROCm runtime is available.  If neither GPU device is usable,
         iteration raises ``RuntimeError``.
         Returns self for chaining.
         """
-        if name not in _VALID_BACKENDS:
+        if name not in _VALID_DEVICES:
             raise ValueError(
-                f"backend must be one of {sorted(_VALID_BACKENDS)}, got {name!r}"
+                f"device must be one of {sorted(_VALID_DEVICES)}, got {name!r}"
             )
-        self._backend_name = name
+        self._device_name = name
+        return self
+
+    def use_encoder(self, encoder: object) -> QuantumDataLoader:
+        """Encode on the same GPU as ``encoder``.
+
+        Copies the encoder's ``device`` and ``device_id`` into this loader, so
+        the GPU is chosen in one place.  Equivalent to passing the same
+        ``device_id`` to the constructor and calling ``.device(...)``.
+
+        :param encoder: A ``qumat.Encoder``.
+        :returns: ``self`` for fluent builder chaining.
+        :raises ValueError: If the encoder's device is not one a loader can use.
+        """
+        name = getattr(encoder, "device", None)
+        if name not in (_DEVICE_CUDA, _DEVICE_AMD):
+            raise ValueError(
+                f"use_encoder() needs an encoder on 'cuda' or 'amd', got {name!r}"
+            )
+        self._device_name = name
+        self._device_id = int(getattr(encoder, "device_id"))
         return self
 
     def _create_iterator(self) -> Iterator[object]:
-        """Build engine and return a loader iterator for the selected backend."""
+        """Build engine and return a loader iterator for the selected device."""
         if self._synthetic_requested and self._file_requested:
             raise ValueError(
                 "Cannot set both synthetic and file sources; use either .source_synthetic() or .source_file(path), not both."
@@ -545,11 +565,11 @@ class QuantumDataLoader:
             )
         qdp = _get_qdp()
         QdpEngine = getattr(qdp, "QdpEngine", None) if qdp else None
-        if self._backend_name == _BACKEND_AUTO:
+        if self._device_name == _DEVICE_AUTO:
             return self._create_auto_iterator(qdp, QdpEngine, use_synthetic)
-        if self._backend_name == _BACKEND_AMD:
+        if self._device_name == _DEVICE_AMD:
             return self._create_amd_iterator(use_synthetic)
-        # CUDA backend (default): Rust extension.
+        # CUDA device (default): Rust extension.
         if QdpEngine is None:
             raise RuntimeError(
                 "Rust extension (_qdp) is not available. "
@@ -561,37 +581,37 @@ class QuantumDataLoader:
     def _create_auto_iterator(
         self, qdp, QdpEngine, use_synthetic: bool
     ) -> Iterator[object]:
-        """Pick a GPU backend: NVIDIA (Rust/CUDA) first, then AMD (Triton ROCm).
+        """Pick a GPU device: NVIDIA (Rust/CUDA) first, then AMD (Triton ROCm).
 
-        :raises RuntimeError: If neither GPU backend is usable.
+        :raises RuntimeError: If neither GPU device is usable.
         """
         if QdpEngine is not None and _native_cuda_usable(qdp):
             return self._create_rust_iterator(QdpEngine, use_synthetic)
 
-        from qumat_qdp.triton_amd import is_triton_amd_available
+        from qumat.qdp.triton_amd import is_triton_amd_available
 
         if is_triton_amd_available():
             return self._create_amd_iterator(use_synthetic)
 
         raise RuntimeError(
-            "No QDP GPU backend is usable: the Rust/CUDA extension (_qdp) "
+            "No QDP GPU device is usable: the Rust/CUDA extension (_qdp) "
             "reports no usable CUDA device and no Triton AMD (ROCm) runtime "
             "was found. QDP requires an NVIDIA or AMD GPU."
             f"{_platform_hint('the Rust GPU extension')}"
         )
 
     def _create_amd_iterator(self, use_synthetic: bool) -> Iterator[object]:
-        """Triton AMD iterator (``.backend('amd')``, or ``'auto'`` on ROCm hosts).
+        """Triton AMD iterator (``.device('amd')``, or ``'auto'`` on ROCm hosts).
 
-        Yields ``QdpTensor`` batches wrapping ``torch.Tensor`` on the ROCm device.
+        Yields ``QuantumTensor`` batches wrapping ``torch.Tensor`` on the ROCm device.
 
         Sources are loaded in memory on CPU, and the engine moves each batch
         to its device: synthetic data and ``.npy`` / ``.pt`` / ``.pth`` files.
-        Parquet, Arrow, and streaming sources require the CUDA backend.
+        Parquet, Arrow, and streaming sources require the CUDA device.
 
         :raises RuntimeError: If PyTorch ROCm support or Triton is unavailable.
         """
-        from qumat_qdp.triton_amd import TritonAmdEngine
+        from qumat.qdp.triton_amd import TritonAmdEngine
 
         precision = self._dtype or ("float32" if use_synthetic else "float64")
         engine = TritonAmdEngine(device_id=self._device_id, precision=precision)
@@ -603,7 +623,7 @@ class QuantumDataLoader:
             batches = self._torch_synthetic_iter(torch, engine.encode)
         else:
             batches = self._torch_file_iter(torch, engine.encode)
-        return _wrap_batches(batches, _BACKEND_AMD)
+        return _wrap_batches(batches, _DEVICE_AMD)
 
     def _create_rust_iterator(self, QdpEngine, use_synthetic: bool) -> Iterator[object]:
         """Create the Rust-backed loader iterator (original path)."""
@@ -631,7 +651,7 @@ class QuantumDataLoader:
                     null_handling=self._null_handling,
                     dtype=self._dtype,
                 ),
-                _BACKEND_CUDA,
+                _DEVICE_CUDA,
             )
         create_synthetic_loader = getattr(engine, "create_synthetic_loader", None)
         if create_synthetic_loader is None:
@@ -647,7 +667,7 @@ class QuantumDataLoader:
                 seed=self._seed,
                 null_handling=self._null_handling,
             ),
-            _BACKEND_CUDA,
+            _DEVICE_CUDA,
         )
 
     def _torch_synthetic_iter(self, torch, encode_fn) -> Iterator[object]:
@@ -679,7 +699,7 @@ class QuantumDataLoader:
 
         if self._streaming_requested:
             raise RuntimeError(
-                "Streaming file loading requires the CUDA backend (_qdp Rust "
+                "Streaming file loading requires the CUDA device (_qdp Rust "
                 "extension). Build with: maturin develop"
                 f"{_platform_hint('streaming')}"
             )
@@ -687,7 +707,7 @@ class QuantumDataLoader:
         if ext not in _IN_MEMORY_FILE_EXTS:
             raise RuntimeError(
                 f"In-memory file loading only supports {', '.join(sorted(_IN_MEMORY_FILE_EXTS))} files. "
-                f"Got {ext!r}. Use the CUDA backend (_qdp extension) for full format support."
+                f"Got {ext!r}. Use the CUDA device (_qdp extension) for full format support."
             )
 
         # Load all data into memory.
@@ -729,7 +749,7 @@ class QuantumDataLoader:
 
         Example::
 
-            from qumat_qdp import QuantumDataLoader
+            from qumat.qdp import QuantumDataLoader
             import torch
 
             dataset = (QuantumDataLoader()
@@ -742,7 +762,7 @@ class QuantumDataLoader:
                 ...  # batch is torch.Tensor, shape (64, 2**16)
 
         Note: ``batch_size=None`` in DataLoader disables DataLoader's own batching;
-        ``num_workers=0`` is required because the Rust backend holds GPU state that
+        ``num_workers=0`` is required because the Rust engine holds GPU state that
         cannot be pickled for multi-process workers.
         """
         return _build_torch_dataset(self)
@@ -750,7 +770,7 @@ class QuantumDataLoader:
     def __iter__(self) -> Iterator[object]:
         """Return iterator that yields one encoded batch per step.
 
-        Yields ``QdpTensor`` batches on every backend; convert with
+        Yields ``QuantumTensor`` batches on every device; convert with
         ``torch.from_dlpack(batch)`` or ``batch.to_torch()``.
         """
         return self._create_iterator()

@@ -14,10 +14,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Re-export QuantumDataLoader from qumat_qdp. Prefer: from qumat_qdp import QuantumDataLoader."""
+"""Re-export QuantumDataLoader from qumat.qdp. Prefer: from qumat.qdp import QuantumDataLoader."""
 
 from __future__ import annotations
 
-from qumat_qdp import QuantumDataLoader
+from qumat.qdp import QuantumDataLoader
 
 __all__ = ["QuantumDataLoader"]

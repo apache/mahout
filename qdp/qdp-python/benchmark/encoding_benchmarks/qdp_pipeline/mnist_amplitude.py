@@ -19,7 +19,7 @@
 QDP pipeline: MNIST (2-class), same data and training as baseline; only encoding differs.
 
 Data source: sklearn fetch_openml('mnist_784'), binary subset (default: digits 3 vs 6).
-Pipeline: PCA (784 -> 2^num_qubits) -> L2 norm -> QDP (QdpEngine.encode + amplitude) -> StatePrep(encoded)
+Pipeline: PCA (784 -> 2^num_qubits) -> L2 norm -> QDP (Encoder.encode + amplitude) -> StatePrep(encoded)
 -> Rot layers + CNOT ring -> expval(PauliZ(0)) + bias; square loss; SGD+Nesterov via torch.
 
 Training: lightning.gpu (adjoint, torch).
@@ -51,7 +51,7 @@ except ImportError as e:
         "scikit-learn is required. Install with: uv sync --group benchmark"
     ) from e
 
-from qumat_qdp import QdpEngine
+from qumat.qdp import Encoder
 
 try:
     from tqdm import trange
@@ -125,7 +125,7 @@ def load_mnist_binary_nd(
     return X_norm, Y
 
 
-# --- Encoding: QDP (QdpEngine.encode + amplitude) ---
+# --- Encoding: QDP (Encoder.encode + amplitude) ---
 def encode_via_qdp(
     X_norm: np.ndarray,
     num_qubits: int,
@@ -135,9 +135,9 @@ def encode_via_qdp(
     data_dir: str | None = None,
     filename: str = "mnist_nd.npy",
 ) -> torch.Tensor:
-    """QDP: use QdpEngine.encode on PCA-reduced vectors (amplitude), return encoded tensor on GPU.
+    """QDP: use Encoder.encode on PCA-reduced vectors (amplitude), return encoded tensor on GPU.
 
-    Uses in-memory encoding via QdpEngine instead of writing/reading .npy files. The returned
+    Uses in-memory encoding via Encoder instead of writing/reading .npy files. The returned
     tensor stays on the selected GPU device and can be fed directly to qml.StatePrep.
     """
     n, dim = X_norm.shape
@@ -146,7 +146,7 @@ def encode_via_qdp(
         raise ValueError(
             f"X_norm must have {state_dim} features for {num_qubits} qubits, got {dim}"
         )
-    engine = QdpEngine(device_id=device_id, precision="float32", backend=qdp_backend)
+    engine = Encoder(device_id=device_id, precision="float32", device=qdp_backend)
     qt = engine.encode(
         X_norm.astype(np.float64),
         num_qubits=num_qubits,

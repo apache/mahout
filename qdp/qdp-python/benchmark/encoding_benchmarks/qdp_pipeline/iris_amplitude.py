@@ -27,7 +27,7 @@ Data sources (default: sklearn, not the official file):
     see baseline docstring URL).
   - Total samples: 100 (2-class Iris). Full Iris has 150 (3 classes).
 
-Only difference from baseline: encoding. Here we use QDP (QdpEngine.encode + amplitude) → StatePrep(encoded);
+Only difference from baseline: encoding. Here we use QDP (Encoder.encode + amplitude) → StatePrep(encoded);
 baseline uses get_angles → state_preparation(angles). Rest: same circuit (Rot + CNOT), loss, optimizer, CLI.
 """
 
@@ -58,7 +58,8 @@ except ImportError as e:
     ) from e
 
 import torch
-from qumat_qdp import QdpEngine
+
+from qumat.qdp import Encoder
 
 NUM_QUBITS = 2
 STATE_DIM = 2**NUM_QUBITS  # 4
@@ -109,7 +110,7 @@ def load_iris_binary_4d(seed: int = 42) -> tuple[np.ndarray, np.ndarray]:
     return X_norm, Y
 
 
-# --- Encoding: QDP (QdpEngine.encode + amplitude); 4-D → GPU tensor ---
+# --- Encoding: QDP (Encoder.encode + amplitude); 4-D → GPU tensor ---
 def encode_via_qdp(
     X_norm: np.ndarray,
     batch_size: int,  # kept for CLI symmetry; not used here
@@ -118,9 +119,9 @@ def encode_via_qdp(
     data_dir: str | None = None,
     filename: str = "iris_4d.npy",
 ) -> torch.Tensor:
-    """QDP: use QdpEngine.encode on 4-D vectors (amplitude), return encoded (n, 4) on GPU.
+    """QDP: use Encoder.encode on 4-D vectors (amplitude), return encoded (n, 4) on GPU.
 
-    Uses in-memory encoding via QdpEngine instead of writing/reading .npy files. The returned
+    Uses in-memory encoding via Encoder instead of writing/reading .npy files. The returned
     tensor stays on the selected GPU device and can be fed directly to qml.StatePrep.
     """
     n, dim = X_norm.shape
@@ -128,7 +129,7 @@ def encode_via_qdp(
         raise ValueError(
             f"X_norm must have {STATE_DIM} features for 2 qubits, got {dim}"
         )
-    engine = QdpEngine(device_id=device_id, precision="float32", backend=qdp_backend)
+    engine = Encoder(device_id=device_id, precision="float32", device=qdp_backend)
     qt = engine.encode(
         X_norm.astype(np.float64),
         num_qubits=NUM_QUBITS,
