@@ -1,0 +1,103 @@
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: "Feature request"
+description: "Suggest an idea for Qumat, QDP, or another part of Apache Mahout"
+title: "[Feature] "
+labels: ["enhancement", "need-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to propose a new feature!
+        We really appreciate the community's efforts to improve Apache Mahout.
+
+        For larger changes, please consider starting a thread on the
+        [dev mailing list](https://lists.apache.org/list.html?dev@mahout.apache.org) as well.
+
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Search before asking
+      description: >-
+        Please search the [existing issues](https://github.com/apache/mahout/issues) first to see
+        whether the same feature was already requested.
+      options:
+        - label: I searched the existing issues and found no similar feature request.
+          required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Mahout component
+      description: Which part of Mahout is this request for? Pick everything that applies.
+      multiple: true
+      options:
+        - "Qumat (quantum circuit library)"
+        - "QDP (Quantum Data Plane, Rust/CUDA)"
+        - "Examples / notebooks"
+        - "Documentation / website"
+        - "CI / build / packaging"
+        - "Other"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A short description of the feature you would like to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: >-
+        Describe the use case behind the request. It helps us understand and prioritise it.
+      placeholder: >-
+        Rather than telling us how you would implement the feature, take a step back and describe
+        what you are trying to achieve and why the current behaviour is not enough.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution and alternatives
+      description: >-
+        Optional. If you have an idea of how it should work (API shape, example code, how other
+        libraries do it), or alternatives you have considered, describe them here.
+
+  - type: textarea
+    id: related
+    attributes:
+      label: Related issues
+      description: Is there an existing issue, PR, or discussion related to this request?
+
+  - type: checkboxes
+    id: willing-to-pr
+    attributes:
+      label: Are you willing to submit a PR?
+      description: >-
+        Not required at all, but we are happy to guide you through the contribution process.
+        See [CONTRIBUTING.md](https://github.com/apache/mahout/blob/main/CONTRIBUTING.md).
+      options:
+        - label: Yes, I am willing to submit a PR!
+
+  - type: markdown
+    attributes:
+      value: "Thanks for completing the form!"
