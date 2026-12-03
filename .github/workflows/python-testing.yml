@@ -110,7 +110,7 @@ jobs:
 
       # qumat-qdp (Rust + CUDA) is still capped at Python <3.13; QDP tests
       # auto-skip when the extension is not built (see testing/conftest.py). The pure-Python
-      # qumat_qdp tests in testing/qdp_python still run from source on 3.13.
+      # qumat.qdp tests in testing/qdp_python still run on 3.13.
       - name: Build QDP extension
         if: matrix.python-version != '3.13'
         uses: PyO3/maturin-action@v1

@@ -19,7 +19,7 @@ import math
 
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config
 
@@ -99,7 +99,7 @@ class TestRXGate:
     ):
         """Test RX gate with different angles."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_rx_gate(0, angle)
@@ -147,7 +147,7 @@ class TestRYGate:
     ):
         """Test RY gate with different angles."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_ry_gate(0, angle)
@@ -193,7 +193,7 @@ class TestRZGate:
     def test_rz_gate_with_different_angles(self, backend_name, angle, expected_state):
         """Test RZ gate with different angles."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_rz_gate(0, angle)
@@ -209,7 +209,7 @@ class TestRZGate:
     def test_rz_gate_phase_effect(self, backend_name):
         """Test RZ gate phase effect using Hadamard."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # H -> RZ(π) -> H should flip |0⟩ to |1⟩
@@ -241,7 +241,7 @@ class TestParameterizedRotationGates:
     def test_parameterized_rotation_gate(self, backend_name, gate_type, param_name):
         """Test parameterized rotation gates with string parameters."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply parameterized gate
@@ -296,7 +296,7 @@ class TestParameterBinding:
     ):
         """Test parameter binding for rotation gates."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply parameterized gate
@@ -338,7 +338,7 @@ class TestParameterBinding:
     def test_multiple_parameter_binding(self, backend_name):
         """Test binding multiple parameters."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         # Apply different parameterized gates to different qubits
@@ -366,7 +366,7 @@ class TestParameterBinding:
     def test_invalid_parameter_binding(self, backend_name):
         """Test that binding invalid parameter raises error."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_rx_gate(0, "theta")
@@ -383,7 +383,7 @@ class TestRotationGatesEdgeCases:
     def test_rotation_gate_on_uninitialized_circuit(self, backend_name):
         """Test that rotation gates raise error on uninitialized circuit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         with pytest.raises(RuntimeError, match="circuit not initialized"):
             qumat.apply_rx_gate(0, math.pi)
@@ -391,7 +391,7 @@ class TestRotationGatesEdgeCases:
     def test_rotation_gate_with_negative_angle(self, backend_name):
         """Test rotation gates with negative angles."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # RX(-π) should be equivalent to RX(π) = X
@@ -407,7 +407,7 @@ class TestRotationGatesEdgeCases:
     def test_rotation_gate_with_large_angle(self, backend_name):
         """Test rotation gates with large angles."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # RX(4π) = RX(0) = I
@@ -423,7 +423,7 @@ class TestRotationGatesEdgeCases:
     def test_multiple_rotations_on_same_qubit(self, backend_name):
         """Test applying multiple rotations sequentially on the same qubit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # RX(π/2) -> RY(π/2) -> RZ(π/2) sequence
@@ -444,7 +444,7 @@ class TestRotationGatesEdgeCases:
     def test_rotation_gate_on_invalid_qubit_index(self, backend_name):
         """Test rotation gates with invalid qubit index."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         try:

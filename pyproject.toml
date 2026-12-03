@@ -39,21 +39,46 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+# The core install is deliberately light: circuits are recorded in Mahout's
+# own representation, so no third-party framework is needed until a circuit
+# is executed on one. Each circuit backend is an extra.
 dependencies = [
-    "qiskit>=2.2.0,<3.0.0",
-    "qiskit-aer>=0.17.2,<0.18.0",
-    "cirq>=1.5.0,<1.6.0",
-    "amazon-braket-sdk>=1.108.0,<2.0",
-    "sympy>=1.14.0,<2.0",
+    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
-# qumat-qdp (Rust + CUDA) has no Python 3.13 build yet, so the extra is only
-# available on the versions it declares support for.
-qdp = ["qumat-qdp; python_version < '3.13'"]
+qiskit = [
+    "qiskit>=2.2.0,<3.0.0",
+    "qiskit-aer>=0.17.2,<0.18.0",
+]
+cirq = [
+    "cirq>=1.5.0,<1.6.0",
+    "sympy>=1.14.0,<2.0",
+]
+braket = [
+    "amazon-braket-sdk>=1.108.0,<2.0",
+]
+# Every third-party circuit backend.
+all = [
+    "qiskit>=2.2.0,<3.0.0",
+    "qiskit-aer>=0.17.2,<0.18.0",
+    "cirq>=1.5.0,<1.6.0",
+    "sympy>=1.14.0,<2.0",
+    "amazon-braket-sdk>=1.108.0,<2.0",
+]
+# qumat-qdp ships only the compiled `_qdp` extension (Rust + CUDA); all QDP
+# Python code lives in `qumat.qdp`. It has no Python 3.13 build yet, so the
+# extra is only available on the versions it declares support for.
+qdp = ["qumat-qdp==0.7.0.dev0; python_version < '3.13'"]
 
 [dependency-groups]
 dev = [
+    # The test suite exercises every third-party circuit backend.
+    "qiskit>=2.2.0,<3.0.0",
+    "qiskit-aer>=0.17.2,<0.18.0",
+    "cirq>=1.5.0,<1.6.0",
+    "sympy>=1.14.0,<2.0",
+    "amazon-braket-sdk>=1.108.0,<2.0",
     "pytest>=9.0.1",
     "pytest-xdist>=3.8.0",
     "ruff>=0.13.1",
@@ -90,19 +115,20 @@ markers = [
 exclude = [
     ".github/scripts/",
     "qdp/qdp-python/benchmark/",
+    # Pinned to the released qumat==0.6.0 API, not this source tree.
+    "website/static/hackathon/",
 ]
 
 [tool.ty.analysis]
 # _qdp: compiled Rust extension (no type info for members)
-# api: benchmark module loaded via sys.path in tests
-# qumat_qdp: optional QDP Python package (editable install from qdp/qdp-python)
+# api, torch_ref: benchmark tools loaded via sys.path in tests
 allowed-unresolved-imports = [
     "_qdp",
     "_qdp.*",
     "api",
     "api.*",
-    "qumat_qdp",
-    "qumat_qdp.*",
+    "torch_ref",
+    "torch_ref.*",
 ]
 
 [tool.ruff]

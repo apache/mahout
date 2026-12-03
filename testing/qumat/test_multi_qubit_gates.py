@@ -18,7 +18,7 @@
 import numpy as np
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config, get_state_probability
 
@@ -26,7 +26,7 @@ from ..utils import TESTING_BACKENDS, get_backend_config, get_state_probability
 def create_qumat_instance(backend_name, num_qubits):
     """Create and initialize a QuMat instance with a circuit."""
     backend_config = get_backend_config(backend_name)
-    qumat = QuMat(backend_config)
+    qumat = Circuit(backend_config)
     qumat.create_empty_circuit(num_qubits=num_qubits)
     return qumat
 
@@ -428,7 +428,7 @@ class TestMultiQubitGatesEdgeCases:
     def test_gate_on_uninitialized_circuit(self, backend_name, gate_name, gate_args):
         """Test that gates raise error on uninitialized circuit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         if gate_name == "cnot":
             with pytest.raises(RuntimeError, match="circuit not initialized"):
                 qumat.apply_cnot_gate(*gate_args)
@@ -512,7 +512,7 @@ class TestMultiQubitGatesEdgeCases:
 def test_apply_swap_gate(backend_name):
     """Test that the SWAP gate applies correctly across backends."""
     backend_config = get_backend_config(backend_name)
-    qumat = QuMat(backend_config)
+    qumat = Circuit(backend_config)
 
     qumat.create_empty_circuit(num_qubits=2)
 

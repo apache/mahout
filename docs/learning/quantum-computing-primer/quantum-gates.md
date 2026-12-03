@@ -19,11 +19,11 @@ Single-qubit gates operate on a single qubit, changing its state. Some of the mo
 
 ### Example: Applying a Hadamard Gate
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 1 qubit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(1)
 
 # Apply the Hadamard gate to the first qubit

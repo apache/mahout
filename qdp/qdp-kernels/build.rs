@@ -165,6 +165,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/validation.cu");
     println!("cargo:rerun-if-changed=src/iqp.cu");
     println!("cargo:rerun-if-changed=src/phase.cu");
+    println!("cargo:rerun-if-changed=src/simulate.cu");
     println!("cargo:rerun-if-env-changed=QDP_NO_CUDA");
     println!("cargo:rerun-if-env-changed=QDP_CUDA_ARCH_LIST");
     // The whole CUDA-vs-stub decision hinges on finding nvcc on PATH, so a PATH
@@ -233,5 +234,6 @@ fn main() {
         .file("src/validation.cu")
         .file("src/iqp.cu")
         .file("src/phase.cu")
+        .file("src/simulate.cu")
         .compile("kernels");
 }

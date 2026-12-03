@@ -22,7 +22,7 @@ Runs throughput and latency benchmarks multiple times (default 5), computes
 median/p95, gathers system metadata, and writes CSV + markdown report to
 qdp/docs/optimization/results/.
 
-Uses the Rust-optimized pipeline only (qumat_qdp.QdpBenchmark -> _qdp.run_throughput_pipeline_py).
+Uses the Rust-optimized pipeline only (api.QdpBenchmark -> _qdp.run_throughput_pipeline_py).
 No Python for loop; all scheduling is in Rust.
 
 Set observability before running (recommended):
@@ -60,13 +60,13 @@ os.environ.setdefault("QDP_ENABLE_POOL_METRICS", "1")
 os.environ.setdefault("QDP_ENABLE_OVERLAP_TRACKING", "1")
 os.environ.setdefault("RUST_LOG", "info")
 
-# Add project root to path so qumat_qdp is importable when run as script
+# Add the qdp-python project root to the path when run as a script
 _benchmark_dir = Path(__file__).resolve().parent
 _project_root = _benchmark_dir.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
-from qumat_qdp import QdpBenchmark
+from api import QdpBenchmark
 
 
 def _repo_root() -> Path:

@@ -14,29 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""CUDA backend adapter backed by the native ``_qdp`` extension."""
+"""AMD device adapter backed by the Triton ROCm engine."""
 
-from __future__ import annotations
+from qumat.qdp.triton_amd import TritonAmdEngine as AmdDeviceEngine
 
-from importlib import import_module
-from typing import Any
-
-
-def _load_qdp_module() -> Any | None:
-    try:
-        return import_module("_qdp")
-    except ImportError:
-        return None
-
-
-_qdp_mod = _load_qdp_module()
-
-
-class _MissingCudaBackendEngine:
-    def __init__(self, device_id: int = 0, precision: str = "float32") -> None:
-        raise RuntimeError(
-            "_qdp.QdpEngine is unavailable. Build the extension with: maturin develop"
-        )
-
-
-CudaBackendEngine = getattr(_qdp_mod, "QdpEngine", _MissingCudaBackendEngine)
+__all__ = ["AmdDeviceEngine"]

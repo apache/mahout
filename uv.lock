@@ -2685,20 +2685,37 @@ name = "qumat"
 version = "0.7.0.dev0"
 source = { editable = "." }
 dependencies = [
+    { name = "numpy", version = "1.26.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
+]
+
+[package.optional-dependencies]
+all = [
     { name = "amazon-braket-sdk" },
     { name = "cirq" },
     { name = "qiskit" },
     { name = "qiskit-aer" },
     { name = "sympy" },
 ]
-
-[package.optional-dependencies]
+braket = [
+    { name = "amazon-braket-sdk" },
+]
+cirq = [
+    { name = "cirq" },
+    { name = "sympy" },
+]
 qdp = [
     { name = "qumat-qdp", marker = "python_full_version < '3.13'" },
+]
+qiskit = [
+    { name = "qiskit" },
+    { name = "qiskit-aer" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "amazon-braket-sdk" },
+    { name = "cirq" },
     { name = "maturin" },
     { name = "numpy", version = "1.26.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
@@ -2708,8 +2725,11 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
+    { name = "qiskit" },
+    { name = "qiskit-aer" },
     { name = "ruff" },
     { name = "setuptools" },
+    { name = "sympy" },
     { name = "tensorflow" },
     { name = "torch" },
     { name = "ty" },
@@ -2717,17 +2737,25 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "amazon-braket-sdk", specifier = ">=1.108.0,<2.0" },
-    { name = "cirq", specifier = ">=1.5.0,<1.6.0" },
-    { name = "qiskit", specifier = ">=2.2.0,<3.0.0" },
-    { name = "qiskit-aer", specifier = ">=0.17.2,<0.18.0" },
+    { name = "amazon-braket-sdk", marker = "extra == 'all'", specifier = ">=1.108.0,<2.0" },
+    { name = "amazon-braket-sdk", marker = "extra == 'braket'", specifier = ">=1.108.0,<2.0" },
+    { name = "cirq", marker = "extra == 'all'", specifier = ">=1.5.0,<1.6.0" },
+    { name = "cirq", marker = "extra == 'cirq'", specifier = ">=1.5.0,<1.6.0" },
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "qiskit", marker = "extra == 'all'", specifier = ">=2.2.0,<3.0.0" },
+    { name = "qiskit", marker = "extra == 'qiskit'", specifier = ">=2.2.0,<3.0.0" },
+    { name = "qiskit-aer", marker = "extra == 'all'", specifier = ">=0.17.2,<0.18.0" },
+    { name = "qiskit-aer", marker = "extra == 'qiskit'", specifier = ">=0.17.2,<0.18.0" },
     { name = "qumat-qdp", marker = "python_full_version < '3.13' and extra == 'qdp'", editable = "qdp/qdp-python" },
-    { name = "sympy", specifier = ">=1.14.0,<2.0" },
+    { name = "sympy", marker = "extra == 'all'", specifier = ">=1.14.0,<2.0" },
+    { name = "sympy", marker = "extra == 'cirq'", specifier = ">=1.14.0,<2.0" },
 ]
-provides-extras = ["qdp"]
+provides-extras = ["qiskit", "cirq", "braket", "all", "qdp"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "amazon-braket-sdk", specifier = ">=1.108.0,<2.0" },
+    { name = "cirq", specifier = ">=1.5.0,<1.6.0" },
     { name = "maturin", specifier = ">=1.10.2" },
     { name = "numpy", marker = "python_full_version < '3.13'", specifier = ">=1.24,<2.0" },
     { name = "numpy", marker = "python_full_version >= '3.13'", specifier = ">=2.1" },
@@ -2737,8 +2765,11 @@ dev = [
     { name = "pytest", specifier = ">=9.0.1" },
     { name = "pytest-cov", specifier = ">=7.0.0" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
+    { name = "qiskit", specifier = ">=2.2.0,<3.0.0" },
+    { name = "qiskit-aer", specifier = ">=0.17.2,<0.18.0" },
     { name = "ruff", specifier = ">=0.13.1" },
     { name = "setuptools", specifier = ">=80.9.0" },
+    { name = "sympy", specifier = ">=1.14.0,<2.0" },
     { name = "tensorflow", specifier = ">=2.20" },
     { name = "torch", specifier = ">=2.2,<=2.13.0" },
     { name = "ty", specifier = ">=0.0.16" },

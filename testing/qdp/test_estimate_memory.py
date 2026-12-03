@@ -35,8 +35,8 @@ MIB = 1024 * 1024
 
 @pytest.fixture
 def estimate_memory():
-    """The public ``qumat_qdp`` wrapper, which is what users are told to import."""
-    from qumat_qdp import estimate_memory as fn
+    """The public ``qumat.qdp`` wrapper, which is what users are told to import."""
+    from qumat.qdp import estimate_memory as fn
 
     return fn
 
@@ -151,12 +151,12 @@ def test_names_are_case_insensitive_like_the_rest_of_the_api(estimate_memory):
 
 
 def test_estimate_is_exported_from_the_package_root():
-    """Users are told to ``from qumat_qdp import estimate_memory``; keep that true."""
-    import qumat_qdp
+    """Users are told to ``from qumat.qdp import estimate_memory``; keep that true."""
+    import qumat.qdp as qdp
 
-    assert "estimate_memory" in qumat_qdp.__all__
-    assert "MemoryEstimate" in qumat_qdp.__all__
+    assert "estimate_memory" in qdp.__all__
+    assert "MemoryEstimate" in qdp.__all__
     assert isinstance(
-        qumat_qdp.estimate_memory(num_qubits=4, batch_size=2),
-        qumat_qdp.MemoryEstimate,
+        qdp.estimate_memory(num_qubits=4, batch_size=2),
+        qdp.MemoryEstimate,
     )

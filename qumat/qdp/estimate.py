@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from qumat_qdp._native import get_qdp
+from qumat.qdp._native import get_qdp
 
 _NO_EXTENSION = (
     "Memory estimation requires the native QDP extension (_qdp), which is not "

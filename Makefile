@@ -62,7 +62,7 @@ ifeq ($(HAS_NVIDIA),yes)
 else
 	@echo "[SKIP] No NVIDIA GPU detected, skipping maturin develop"
 endif
-	uv run pytest --cov=qumat --cov=qumat_qdp --cov-report=term-missing --cov-report=html:htmlcov
+	uv run pytest --cov=qumat --cov-report=term-missing --cov-report=html:htmlcov
 
 tests: test_rust test_python
 
