@@ -28,7 +28,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from qumat_qdp.torch_ref import (
+from torch_ref import (
     amplitude_encode,
     angle_encode,
     basis_encode,

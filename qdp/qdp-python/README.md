@@ -1,6 +1,9 @@
 # qumat-qdp
 
-GPU-accelerated quantum state encoding for [Apache Mahout Qumat](https://github.com/apache/mahout).
+The compiled `_qdp` extension (Rust + CUDA) behind `qumat.qdp`, the GPU-accelerated
+quantum state encoding engine of [Apache Mahout Qumat](https://github.com/apache/mahout).
+This wheel contains only the native extension; the Python API lives in the `qumat`
+package as `qumat.qdp`.
 
 ## Installation
 
@@ -9,8 +12,8 @@ pip install qumat[qdp]
 ```
 
 Requires one of:
-- NVIDIA GPU (CUDA path via `QdpEngine`)
-- AMD GPU with ROCm (AMD path via `QdpEngine(backend="amd")`)
+- NVIDIA GPU (CUDA path via `Encoder`)
+- AMD GPU with ROCm (AMD path via `Encoder(device="amd")`)
 
 Recommended environment setup:
 
@@ -35,8 +38,8 @@ import qumat.qdp as qdp
 import torch
 
 # Initialize the unified QDP engine on GPU 0.
-# Choose the backend explicitly.
-engine = qdp.QdpEngine(device_id=0, backend="cuda")
+# Choose the GPU device explicitly.
+engine = qdp.Encoder(device_id=0, device="cuda")
 
 # Encode data into quantum state
 qtensor = engine.encode([1.0, 2.0, 3.0, 4.0], num_qubits=2, encoding_method="amplitude")
@@ -53,16 +56,16 @@ import qumat.qdp as qdp
 import torch
 
 # Unified AMD engine route
-engine = qdp.QdpEngine(device_id=0, precision="float32", backend="amd")
+engine = qdp.Encoder(device_id=0, precision="float32", device="amd")
 qt = engine.encode(torch.randn(8, 4, device="cuda"), 2, "amplitude")
 state = torch.from_dlpack(qt)
 print(state.device, state.dtype)  # cuda:0, complex64
 
 ```
 
-The public `QdpEngine` is a unified Python facade with explicit backend selection:
-- `backend="cuda"` routes to the Rust `_qdp.QdpEngine`
-- `backend="amd"` routes to the Triton AMD engine directly
+The public `Encoder` is a unified Python facade with explicit device selection:
+- `device="cuda"` routes to the Rust `_qdp.QdpEngine`
+- `device="amd"` routes to the Triton AMD engine directly
 
 See `qdp/qdp-python/TRITON_AMD_BACKEND.md` for Triton AMD setup and validation details.
 
@@ -77,14 +80,14 @@ See `qdp/qdp-python/TRITON_AMD_BACKEND.md` for Triton AMD setup and validation d
 | `iqp-z` | IQP encoding with Z-only diagonal (no ZZ pairs) |
 | `phase` | Per-qubit phase product state via H⊗P(x_k) |
 
-Backend support boundary:
-- CUDA (`QdpEngine`): `amplitude`, `angle`, `basis`, `iqp`, `iqp-z`, `phase`
+Device support boundary:
+- CUDA (`Encoder`): `amplitude`, `angle`, `basis`, `iqp`, `iqp-z`, `phase`
   - `phase` is currently only reachable on the CUDA path via host inputs
     (Python list / NumPy / file / CPU torch tensor). The Python extension's
     CUDA-tensor validation does not yet allowlist `phase`; cuda-resident
     torch tensors must use `.cpu()` first when targeting `phase`. Tracked as
     a follow-up.
-- AMD (`QdpEngine(..., backend="amd")`): `amplitude`, `angle`, `basis`, `iqp`, `iqp-z`, `phase`
+- AMD (`Encoder(..., device="amd")`): `amplitude`, `angle`, `basis`, `iqp`, `iqp-z`, `phase`
 
 ### Pipeline / loader dtype (Rust internals)
 

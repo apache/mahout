@@ -14,8 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""AMD backend adapter backed by the Triton ROCm engine."""
+"""AMD device adapter backed by the Triton ROCm engine."""
 
-from qumat_qdp.triton_amd import TritonAmdEngine as AmdBackendEngine
+from qumat.qdp.triton_amd import TritonAmdEngine as AmdDeviceEngine
 
-__all__ = ["AmdBackendEngine"]
+__all__ = ["AmdDeviceEngine"]

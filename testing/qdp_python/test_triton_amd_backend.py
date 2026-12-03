@@ -18,9 +18,10 @@ import math
 
 import pytest
 import torch
-from qumat_qdp import QdpEngine, QdpTensor, is_triton_amd_available
-from qumat_qdp.torch_ref import iqp_encode as _torch_ref_iqp
-from qumat_qdp.triton_amd import TritonAmdEngine
+from torch_ref import iqp_encode as _torch_ref_iqp
+
+from qumat.qdp import Encoder, QuantumTensor, is_triton_amd_available
+from qumat.qdp.triton_amd import TritonAmdEngine
 
 
 def _as_torch(value):
@@ -199,11 +200,11 @@ def test_triton_amd_direct_engine_returns_dlpack_contract() -> None:
 )
 @pytest.mark.rocm
 def test_unified_router_contract_returns_qdp_tensor() -> None:
-    router = QdpEngine(backend="amd", device_id=0, precision="float32")
+    router = Encoder(device="amd", device_id=0, precision="float32")
     x = torch.randn(2, 4, device="cuda", dtype=torch.float32)
     qt = router.encode(x, 2, "amplitude")
-    assert isinstance(qt, QdpTensor)
-    assert qt.backend == "amd"
+    assert isinstance(qt, QuantumTensor)
+    assert qt.device == "amd"
     assert isinstance(qt.value, torch.Tensor)
     out = torch.from_dlpack(qt)
     assert out.shape == (2, 4)
@@ -354,12 +355,12 @@ def test_triton_amd_unsupported_method_message_lists_all() -> None:
 )
 @pytest.mark.rocm
 def test_unified_router_iqp_and_phase_routes() -> None:
-    """The public QdpEngine(backend='amd') router accepts iqp/iqp-z/phase too."""
-    router = QdpEngine(backend="amd", device_id=0, precision="float32")
+    """The public Encoder(device='amd') router accepts iqp/iqp-z/phase too."""
+    router = Encoder(device="amd", device_id=0, precision="float32")
     n = 3
     data_iqp = torch.randn(2, n + n * (n - 1) // 2, device="cuda", dtype=torch.float32)
     qt = router.encode(data_iqp, n, "iqp")
-    assert isinstance(qt, QdpTensor)
+    assert isinstance(qt, QuantumTensor)
     assert torch.from_dlpack(qt).shape == (2, 1 << n)
     qt_z = router.encode(torch.randn(2, n, device="cuda"), n, "iqp-z")
     assert torch.from_dlpack(qt_z).shape == (2, 1 << n)

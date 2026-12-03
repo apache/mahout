@@ -14,11 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Make the qumat_qdp package importable from source for these tests."""
+"""Device adapters for the unified Python QDP engine."""
 
-import sys
-from pathlib import Path
+from qumat.qdp.devices.amd import AmdDeviceEngine
+from qumat.qdp.devices.cuda import CudaDeviceEngine
 
-_QDP_PYTHON = str(Path(__file__).resolve().parents[2] / "qdp" / "qdp-python")
-if _QDP_PYTHON not in sys.path:
-    sys.path.insert(0, _QDP_PYTHON)
+__all__ = ["AmdDeviceEngine", "CudaDeviceEngine"]

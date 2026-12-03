@@ -25,9 +25,9 @@ The workload mirrors the `qdp-core/examples/dataloader_throughput.rs` pipeline:
 
 Frameworks:
 
-* ``mahout``           — QDP Rust+CUDA via :class:`qumat_qdp.QdpBenchmark`.
-* ``mahout-amd``       — QDP AMD path via :class:`qumat_qdp.QdpEngine` with
-                         ``backend="amd"`` (TritonAmdEngine on ROCm).
+* ``mahout``           — QDP Rust+CUDA via :class:`api.QdpBenchmark`.
+* ``mahout-amd``       — QDP AMD path via :class:`qumat.qdp.Encoder` with
+                         ``device="amd"`` (TritonAmdEngine on ROCm).
 * ``pennylane``        — PennyLane ``default.qubit`` (uses CUDA torch tensors
                          when available, otherwise CPU).
 * ``pennylane-amdgpu`` — PennyLane ``lightning.amdgpu``, the official ROCm
@@ -40,13 +40,13 @@ Frameworks:
                          libhsa-runtime Ubuntu 24.04 ships at
                          /lib/x86_64-linux-gnu.
 * ``pytorch-ref``      — Pure-PyTorch reference implementation
-                         (:func:`qumat_qdp.torch_ref.amplitude_encode`).
+                         (:func:`torch_ref.amplitude_encode`).
                          Same workload, no engine wrapper — useful as a
                          "what naive PyTorch on the same hardware can do"
                          ceiling for the AMD comparison.
 * ``qiskit``           — Qiskit Aer ``statevector`` simulator (CPU).
 
-Run from qdp-python directory (qumat_qdp must be importable, e.g. via uv):
+Run from qdp-python directory (qumat.qdp must be importable, e.g. via uv):
     uv run python benchmark/benchmark_throughput.py --qubits 16 --batches 200 --batch-size 64
 
     # AMD multi-framework comparison:
@@ -86,7 +86,7 @@ if os.environ.get("MAHOUT_PRELOAD_ROCM") == "1":
 
 import numpy as np
 import torch
-from qumat_qdp import QdpBenchmark
+from api import QdpBenchmark
 
 from benchmark.utils import (
     normalize_batch,
@@ -236,9 +236,9 @@ def run_pennylane(num_qubits: int, total_batches: int, batch_size: int, prefetch
 def run_mahout_amd(num_qubits: int, total_batches: int, batch_size: int, prefetch: int):
     """Run Mahout AMD path (TritonAmdEngine) end-to-end through the prefetch pipeline."""
     try:
-        from qumat_qdp import QdpEngine, is_triton_amd_available
+        from qumat.qdp import Encoder, is_triton_amd_available
     except ImportError as exc:
-        print(f"[Mahout-AMD] qumat_qdp unavailable: {exc}")
+        print(f"[Mahout-AMD] qumat.qdp unavailable: {exc}")
         return 0.0, 0.0
 
     if not is_triton_amd_available():
@@ -246,7 +246,7 @@ def run_mahout_amd(num_qubits: int, total_batches: int, batch_size: int, prefetc
         return 0.0, 0.0
 
     try:
-        engine = QdpEngine(device_id=0, precision="float32", backend="amd")
+        engine = Encoder(device_id=0, precision="float32", device="amd")
     except Exception as exc:
         print(f"[Mahout-AMD] Init failed: {exc}")
         return 0.0, 0.0
@@ -283,16 +283,16 @@ def run_pytorch_ref(
     """Run the project's PyTorch-only reference implementation.
 
     Same amplitude-encoding workload as `mahout-amd`, but goes through
-    `qumat_qdp.torch_ref.amplitude_encode` (a pure PyTorch op chain:
+    `torch_ref.amplitude_encode` (a pure PyTorch op chain:
     L2 normalize, zero-pad to 2**num_qubits, complex view) with no
     engine wrapper. Useful as a ceiling for "what naive PyTorch on the
     same hardware can do" — gaps between this and `mahout-amd` quantify
     the per-call overhead in the AMD engine adapter.
     """
     try:
-        from qumat_qdp.torch_ref import amplitude_encode
+        from torch_ref import amplitude_encode
     except ImportError as exc:
-        print(f"[PyTorch-ref] qumat_qdp.torch_ref unavailable: {exc}")
+        print(f"[PyTorch-ref] torch_ref unavailable: {exc}")
         return 0.0, 0.0
 
     cuda_available = torch.cuda.is_available()
@@ -565,7 +565,7 @@ def main() -> None:
 
     if "pytorch-ref" in frameworks:
         print()
-        print("[PyTorch-ref] Full Pipeline (qumat_qdp.torch_ref.amplitude_encode)...")
+        print("[PyTorch-ref] Full Pipeline (torch_ref.amplitude_encode)...")
         t_pt_ref, th_pt_ref = run_pytorch_ref(
             args.qubits, args.batches, args.batch_size, args.prefetch
         )

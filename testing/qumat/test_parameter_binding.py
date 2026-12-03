@@ -19,7 +19,7 @@ import math
 
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config
 
@@ -65,7 +65,7 @@ class TestParameterBinding:
     def test_rx_gate_parameter_binding(self, backend_name):
         """Test RX gate parameter binding across all backends."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply parameterized RX gate
@@ -85,7 +85,7 @@ class TestParameterBinding:
     def test_ry_gate_parameter_binding(self, backend_name):
         """Test RY gate parameter binding across all backends."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply parameterized RY gate
@@ -122,7 +122,7 @@ class TestParameterBinding:
     def test_rz_gate_parameter_binding(self, backend_name):
         """Test RZ gate parameter binding across all backends."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply parameterized RZ gate
@@ -142,7 +142,7 @@ class TestParameterBinding:
     def test_multiple_parameter_binding(self, backend_name):
         """Test binding multiple parameters across all backends."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         # Apply different parameterized gates
@@ -164,25 +164,9 @@ class TestParameterBinding:
         target_count = 0
 
         for state, count in results.items():
-            if isinstance(state, str):
-                # Qiskit: little-endian (rightmost bit is qubit 0)
-                # Amazon Braket: big-endian (leftmost bit is qubit 0)
-                if backend_name == "qiskit":
-                    # For Qiskit, qubit 0 is rightmost, so check last character
-                    if len(state) > 0 and state[-1] == "1":
-                        target_count += count
-                else:
-                    # For Amazon Braket, qubit 0 is leftmost, so check first character
-                    if len(state) > 0 and state[0] == "1":
-                        target_count += count
-            else:
-                # Cirq: integer format, big-endian
-                # Qubit i is at bit position (num_qubits - 1 - i)
-                # For qubit 0 with 2 qubits: bit_position = 2 - 1 - 0 = 1
-                num_qubits = 2
-                bit_position = num_qubits - 1 - 0
-                if ((state >> bit_position) & 1) == 1:
-                    target_count += count
+            # Qubit 0 is the rightmost character on every backend.
+            if state[-1] == "1":
+                target_count += count
 
         prob = target_count / total_shots if total_shots > 0 else 0.0
 
@@ -195,7 +179,7 @@ class TestParameterBinding:
     def test_unbound_parameter_error(self, backend_name):
         """Test that unbound parameters raise clear error message across all backends."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply parameterized gate but don't bind
@@ -209,7 +193,7 @@ class TestParameterBinding:
     def test_partially_bound_parameters_error(self, backend_name):
         """Test that partially bound parameters raise an error across all backends."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         # Apply multiple parameterized gates
@@ -229,7 +213,7 @@ class TestParameterBinding:
         backend_config = cfg.copy()
         original_config = backend_config.copy()
 
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
         qumat.apply_rx_gate(0, "theta")
         qumat.execute_circuit(parameter_values={"theta": math.pi})
@@ -247,7 +231,7 @@ class TestParameterBinding:
         backend_config = cfg.copy()
         original_config = backend_config.copy()
 
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
         qumat.apply_rx_gate(0, "theta")
         qumat.bind_parameters({"theta": math.pi / 2})

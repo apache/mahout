@@ -22,11 +22,11 @@ Quantum bits (qubits) are highly susceptible to errors caused by environmental n
 The following example demonstrates a simple bit-flip error correction circuit using `qumat`. The circuit encodes one logical qubit into three physical qubits and corrects a single bit-flip error.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 3 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Encode the logical qubit into 3 physical qubits
