@@ -641,11 +641,12 @@ class Circuit:
         self._ir.append("t", qubit_index)
 
     def apply_s_gate(self, qubit_index: int) -> None:
-        """Apply a S-gate (π/2 gate) to the specified qubit.
+        """Apply an S-gate (phase gate, the square root of Pauli-Z).
 
-        Applies a relative pi/2 phase (multiplies the |1> state by e^{i*pi/2}).
-        Essential for universal quantum computation when combined with
-        Hadamard and CNOT gates.
+        Applies a relative pi/2 phase (multiplies the |1> state by i), so
+        S^2 = Z and T^2 = S.  S is a Clifford gate: together with Hadamard
+        and CNOT it generates the Clifford group, which is not universal on
+        its own.
 
         :param qubit_index: Index of the qubit.
         :type qubit_index: int
@@ -653,7 +654,7 @@ class Circuit:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_s_gate(self.circuit, qubit_index)
+        self._ir.append("s", qubit_index)
 
     def execute_circuit(
         self, parameter_values: Mapping[str, float] | None = None

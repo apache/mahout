@@ -77,6 +77,8 @@ const HADAMARD: Matrix2 = [
     -FRAC_1_SQRT_2,
     0.0,
 ];
+/// S = diag(1, i), the square root of Pauli-Z.
+const S_GATE: Matrix2 = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
 fn t_gate() -> Matrix2 {
     [
@@ -177,6 +179,10 @@ pub fn lower(op: &GateOp) -> Result<Primitive> {
         "t" => {
             expect(op, 1, 0)?;
             unitary(op, t_gate())
+        }
+        "s" => {
+            expect(op, 1, 0)?;
+            unitary(op, S_GATE)
         }
         "rx" => {
             expect(op, 1, 1)?;
@@ -301,6 +307,7 @@ mod tests {
             op("pauli_z", &[0], &[]),
             op("hadamard", &[0], &[]),
             op("t", &[0], &[]),
+            op("s", &[0], &[]),
             op("rx", &[0], &[0.37]),
             op("ry", &[0], &[-1.2]),
             op("rz", &[0], &[2.5]),

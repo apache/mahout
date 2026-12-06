@@ -154,7 +154,7 @@ def apply_t_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
 
 
 def apply_s_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
-    # Apply a S gate (π/2 gate) on the specified qubit
+    # Apply an S gate (phase gate, sqrt(Z)) on the specified qubit
     circuit.s(qubit_index)
 
 

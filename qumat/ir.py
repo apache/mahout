@@ -42,6 +42,7 @@ GATE_QUBITS: dict[str, int] = {
     "pauli_y": 1,
     "pauli_z": 1,
     "t": 1,
+    "s": 1,
     "rx": 1,
     "ry": 1,
     "rz": 1,

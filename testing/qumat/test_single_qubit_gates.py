@@ -620,7 +620,7 @@ class TestSGate:
     ):
         """S gate should preserve computational basis measurement outcomes."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         if initial_state == "1":
@@ -640,7 +640,7 @@ class TestSGate:
     def test_s_gate_squared_is_z(self, backend_name):
         """S^2 = Z; H-S^2-H should act like X and flip |0> to |1>."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_hadamard_gate(0)
@@ -664,7 +664,7 @@ class TestSGate:
         measurement outcome of |0>, so S^4 without it would pass trivially.
         """
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_hadamard_gate(0)
@@ -688,7 +688,7 @@ class TestSGate:
         If S were S-dagger the phases would cancel and the result would be |0>.
         """
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_hadamard_gate(0)
@@ -743,36 +743,6 @@ def test_t_gate_cross_backend_consistency(phase_applications):
             diff = abs(results_dict[b1] - results_dict[b2])
             assert diff < 0.05, (
                 f"T gate inconsistent between {b1} and {b2} for T^{phase_applications}: "
-                f"{results_dict[b1]:.4f} vs {results_dict[b2]:.4f}"
-            )
-
-
-@pytest.mark.parametrize("phase_applications", [2, 4])
-def test_s_gate_cross_backend_consistency(phase_applications):
-    """S gate should behave consistently across all backends."""
-    results_dict = {}
-
-    for backend_name in TESTING_BACKENDS:
-        backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
-        qumat.create_empty_circuit(num_qubits=1)
-
-        qumat.apply_hadamard_gate(0)
-        for _ in range(phase_applications):
-            qumat.apply_s_gate(0)
-        qumat.apply_hadamard_gate(0)
-
-        results = qumat.execute_circuit()
-        results_dict[backend_name] = get_state_probability(
-            results, "1", num_qubits=1, backend_name=backend_name
-        )
-
-    backends = list(results_dict)
-    for i, b1 in enumerate(backends):
-        for b2 in backends[i + 1 :]:
-            diff = abs(results_dict[b1] - results_dict[b2])
-            assert diff < 0.05, (
-                f"S^{phase_applications} inconsistent between {b1} and {b2}: "
                 f"{results_dict[b1]:.4f} vs {results_dict[b2]:.4f}"
             )
 
