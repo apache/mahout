@@ -315,7 +315,7 @@ class Circuit:
                 # Fail now rather than at execution time; the backend raises.
                 self.backend_module.initialize_state(None, prepared)
         # Preparing a state resets the qubits, so earlier gates are dropped.
-        self._ir.operations.clear()
+        self._clear_operations()
         self._ir.initial_state = prepared
         self._ir.batch_size = None
 
@@ -393,7 +393,7 @@ class Circuit:
                     f"{self.backend_name!r} backend, which encodes on its own "
                     "CUDA engine. Omit device."
                 )
-            self._ir.operations.clear()
+            self._clear_operations()
             self._ir.initial_state = self.backend_module.EncodedInput(
                 array, encoding_method
             )
@@ -412,6 +412,11 @@ class Circuit:
             )
         state = encoder.encode(array, self.num_qubits, encoding_method)
         self.initialize(state)
+
+    def _clear_operations(self) -> None:
+        """Discard the recorded gates and the parameter bindings they own."""
+        self._ir.operations.clear()
+        self.parameters.clear()
 
     def _ensure_circuit_initialized(self) -> None:
         """Ensure the circuit has been created before operations.
