@@ -145,3 +145,23 @@ def test_initialize_uses_one_bit_order_on_every_backend(backend_name):
     shots = _shots(backend_name)
     assert qc.execute_circuit() == {"01": shots}
     assert abs(np.asarray(qc.get_final_state_vector())[1]) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("backend_name", STATE_BACKENDS)
+@pytest.mark.parametrize("bound", [False, True])
+def test_initialize_discards_parameters_of_removed_gates(backend_name, bound):
+    qc = Circuit(get_backend_config(backend_name))
+    qc.create_empty_circuit(num_qubits=1)
+    qc.apply_rx_gate(0, "theta")
+    if bound:
+        qc.bind_parameters({"theta": 0.5})
+
+    qc.initialize([1.0, 0.0])
+
+    np.testing.assert_allclose(qc.get_final_state_vector(), [1.0, 0.0], atol=1e-6)
+    assert qc.execute_circuit() == {"0": _shots(backend_name)}
+    assert qc.backend_config["parameter_values"] == {}
+
+    qc.apply_rx_gate(0, "theta")
+    with pytest.raises(ValueError, match=r"unbound parameters: \['theta'\]"):
+        qc.get_final_state_vector()

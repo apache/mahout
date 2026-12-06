@@ -127,6 +127,10 @@ results = qumat.execute_circuit(parameter_values={
 })
 ```
 
+`initialize()` and `load_data()` replace the recorded gates and clear their parameter
+registrations and bindings. Bind parameters again for any gates added after the
+replacement, even if the new gates reuse a parameter name.
+
 ## bind_parameters()
 
 Assigns numerical values to symbolic parameters. Must be called before `execute_circuit()` if parameters are used.

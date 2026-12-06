@@ -273,3 +273,37 @@ class TestOneResultFormat:
 
         with pytest.raises(NotImplementedError, match="one state at a time"):
             qc.load_data([[1.0, 0.0], [0.0, 1.0]])
+
+
+@pytest.mark.parametrize("method", ["execute_circuit", "get_final_state_vector"])
+@pytest.mark.parametrize("bound", [False, True])
+def test_qdp_load_data_discards_parameters_of_removed_gates(monkeypatch, method, bound):
+    import numpy as np
+
+    from qumat import qdp_backend
+
+    # Replace the GPU boundary; keep Circuit, the IR and native translation real.
+    monkeypatch.setattr(qdp_backend, "initialize_backend", lambda config: object())
+    expected = {"0": 1} if method == "execute_circuit" else np.array([1.0, 0.0])
+
+    def run(native, backend, config):
+        assert native.ops == []
+        assert isinstance(native.initial_state, qdp_backend.EncodedInput)
+        np.testing.assert_array_equal(native.initial_state.data, [1.0, 0.0])
+        assert config["parameter_values"] == {}
+        return expected
+
+    monkeypatch.setattr(qdp_backend, method, run)
+    qc = Circuit(backend="qdp")
+    qc.create_empty_circuit(num_qubits=1)
+    qc.apply_rx_gate(0, "theta")
+    if bound:
+        qc.bind_parameters({"theta": 0.5})
+
+    qc.load_data([1.0, 0.0])
+
+    actual = getattr(qc, method)()
+    if method == "execute_circuit":
+        assert actual == expected
+    else:
+        np.testing.assert_array_equal(actual, [1.0, 0.0])
