@@ -30,6 +30,7 @@ from qumat.amazon_braket_backend import (
     apply_rx_gate,
     apply_ry_gate,
     apply_rz_gate,
+    apply_s_gate,
     apply_swap_gate,
     apply_t_gate,
     apply_toffoli_gate,
@@ -139,6 +140,7 @@ def test_basic_gate_wrappers():
     apply_pauli_y_gate(circuit, 1)
     apply_pauli_z_gate(circuit, 2)
     apply_t_gate(circuit, 0)
+    apply_s_gate(circuit, 1)
 
     circuit.x.assert_called()
     circuit.h.assert_called()
@@ -149,6 +151,7 @@ def test_basic_gate_wrappers():
     circuit.y.assert_called()
     circuit.z.assert_called()
     circuit.t.assert_called()
+    circuit.s.assert_called()
 
 
 # RX / RY / RZ

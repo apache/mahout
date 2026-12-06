@@ -51,6 +51,7 @@ def _build_every_gate(qc: Circuit) -> None:
     qc.apply_rx_gate(0, 1.1)
     qc.apply_cz_gate(2, 1)
     qc.apply_t_gate(2)
+    qc.apply_s_gate(0)  # after rx: qubit 0 is in superposition, so the phase shows
     qc.apply_rz_gate(1, -0.4)
     qc.apply_toffoli_gate(0, 1, 2)
     qc.apply_pauli_z_gate(0)
@@ -76,6 +77,22 @@ def test_state_vector_matches_qiskit_for_every_gate():
         qdp_circuit.get_final_state_vector(),
         qiskit_circuit.get_final_state_vector(),
     )
+
+
+def test_s_gate_phase_is_plus_i():
+    """S maps |+> to (|0> + i|1>)/sqrt(2); S-dagger would give -i instead.
+
+    Checked on its own so the sign does not depend on where S happens to sit
+    in ``_build_every_gate``: on a basis state S is only a global phase and
+    the comparison there could not tell it from S-dagger.
+    """
+    qc = Circuit(backend="qdp")
+    qc.create_empty_circuit(num_qubits=1)
+    qc.apply_hadamard_gate(0)
+    qc.apply_s_gate(0)
+
+    expected = np.array([1, 1j]) / math.sqrt(2)
+    _assert_same_state(qc.get_final_state_vector(), expected)
 
 
 @pytest.mark.parametrize("target", [0, 1, 2, 3])

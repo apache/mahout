@@ -604,6 +604,109 @@ class TestTGate:
         )
 
 
+@pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+class TestSGate:
+    """Test class for S gate functionality (S = diag(1, i), phase of pi/2)."""
+
+    @pytest.mark.parametrize(
+        ("initial_state", "expected_state"),
+        [
+            ("0", "0"),  # S leaves |0> unchanged
+            ("1", "1"),  # S only adds a phase to |1>, measurement unchanged
+        ],
+    )
+    def test_s_gate_preserves_basis_states(
+        self, backend_name, initial_state, expected_state
+    ):
+        """S gate should preserve computational basis measurement outcomes."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        if initial_state == "1":
+            qumat.apply_pauli_x_gate(0)
+
+        qumat.apply_s_gate(0)
+        results = qumat.execute_circuit()
+
+        prob = get_state_probability(
+            results, expected_state, num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |{expected_state}> after S, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_s_gate_squared_is_z(self, backend_name):
+        """S^2 = Z; H-S^2-H should act like X and flip |0> to |1>."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        for _ in range(2):
+            qumat.apply_s_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-S^2-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_s_gate_fourth_power_is_identity(self, backend_name):
+        """S^4 = I; H-S^4-H should return |0> to |0>.
+
+        The H sandwich is needed: a diagonal gate alone never changes the
+        measurement outcome of |0>, so S^4 without it would pass trivially.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        for _ in range(4):
+            qumat.apply_s_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-S^4-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_s_gate_phase_sign_is_positive(self, backend_name):
+        """S adds +pi/2, not -pi/2 (i.e. it is S, not S-dagger).
+
+        H-S-T-T-H accumulates pi/2 + pi/4 + pi/4 = pi and ends in |1>.
+        If S were S-dagger the phases would cancel and the result would be |0>.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_s_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-S-T-T-H, "
+            f"got probability {prob:.4f}"
+        )
+
+
 @pytest.mark.parametrize(
     "phase_applications",
     [
