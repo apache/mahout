@@ -67,7 +67,7 @@ The public `Encoder` is a unified Python facade with explicit device selection:
 - `device="cuda"` routes to the Rust `_qdp.QdpEngine`
 - `device="amd"` routes to the Triton AMD engine directly
 
-The native Rust `_qdp.QdpEngine` (the `backend="cuda"` route) also runs on AMD
+The native Rust `_qdp.QdpEngine` (the `device="cuda"` route) also runs on AMD
 GPUs when the extension is built from source with the `hip` Cargo feature, which
 compiles the same kernels with `hipcc` and binds the AMD HIP runtime. This gives
 the native pipeline (pinned-buffer pool, dual-stream overlap, in-Rust DLPack

@@ -117,7 +117,7 @@ second verifies tests type-check in the CUDA build.
 
 ### AMD GPU build (ROCm / HIP)
 
-The native engine also builds for AMD GPUs by compiling the same six `.cu`
+The native engine also builds for AMD GPUs by compiling the same `.cu`
 kernels with `hipcc` and binding the AMD HIP runtime instead of CUDA. This is
 opt-in behind the `hip` Cargo feature; the default build is the unchanged CUDA
 path, so nothing here affects an NVIDIA build.
