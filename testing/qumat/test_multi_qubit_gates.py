@@ -15,9 +15,10 @@
 # limitations under the License.
 #
 
+import numpy as np
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config, get_state_probability
 
@@ -25,7 +26,7 @@ from ..utils import TESTING_BACKENDS, get_backend_config, get_state_probability
 def create_qumat_instance(backend_name, num_qubits):
     """Create and initialize a QuMat instance with a circuit."""
     backend_config = get_backend_config(backend_name)
-    qumat = QuMat(backend_config)
+    qumat = Circuit(backend_config)
     qumat.create_empty_circuit(num_qubits=num_qubits)
     return qumat
 
@@ -64,6 +65,19 @@ def execute_and_assert_state(
         f"Expected: |{expected_state}⟩, Got probability: {prob:.4f}"
     )
     return prob
+
+
+@pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+def test_cz_gate_phase_on_two_qubit_superposition(backend_name):
+    """CZ changes only the |11> phase in an equal two-qubit superposition."""
+    qumat = create_qumat_instance(backend_name, num_qubits=2)
+    qumat.apply_hadamard_gate(0)
+    qumat.apply_hadamard_gate(1)
+
+    qumat.apply_cz_gate(0, 1)
+
+    expected_state = np.array([1, 1, 1, -1], dtype=complex) / 2
+    np.testing.assert_allclose(qumat.get_final_state_vector(), expected_state)
 
 
 @pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
@@ -414,7 +428,7 @@ class TestMultiQubitGatesEdgeCases:
     def test_gate_on_uninitialized_circuit(self, backend_name, gate_name, gate_args):
         """Test that gates raise error on uninitialized circuit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         if gate_name == "cnot":
             with pytest.raises(RuntimeError, match="circuit not initialized"):
                 qumat.apply_cnot_gate(*gate_args)
@@ -498,7 +512,7 @@ class TestMultiQubitGatesEdgeCases:
 def test_apply_swap_gate(backend_name):
     """Test that the SWAP gate applies correctly across backends."""
     backend_config = get_backend_config(backend_name)
-    qumat = QuMat(backend_config)
+    qumat = Circuit(backend_config)
 
     qumat.create_empty_circuit(num_qubits=2)
 

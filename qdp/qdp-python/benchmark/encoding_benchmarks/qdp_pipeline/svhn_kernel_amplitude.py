@@ -19,10 +19,10 @@
 Quantum Kernel SVM — QDP pipeline (GPU encoding) — SVHN dataset.
 
 Pipeline:
-  SVHN (32×32×3) → Flatten (3072) → QdpEngine.encode(amplitude) on GPU (4096, 12 qubits)
+  SVHN (32×32×3) → Flatten (3072) → Encoder.encode(amplitude) on GPU (4096, 12 qubits)
     → Quantum Kernel K[i,j] = (encoded[i] · encoded[j])² → sklearn SVM
 
-Encoding: QdpEngine (GPU) — data stays on GPU for kernel matmul, then moves to CPU for SVM.
+Encoding: Encoder (GPU) — data stays on GPU for kernel matmul, then moves to CPU for SVM.
 Kernel:   Precomputed squared inner product (GPU torch.mm).
 Classifier: sklearn.svm.SVC(kernel='precomputed').
 
@@ -53,10 +53,10 @@ except ImportError as e:
     raise SystemExit("scipy is required. Install with: pip install scipy") from e
 
 try:
-    from qumat_qdp import QdpEngine
+    from qumat.qdp import Encoder
 except ImportError as e:
     raise SystemExit(
-        "qumat_qdp is required. Install with: uv sync --group benchmark"
+        "qumat.qdp is required. Install with: uv sync --group benchmark"
     ) from e
 
 
@@ -128,7 +128,7 @@ def encode_qdp(
     X: np.ndarray, device_id: int = 0, qdp_backend: str = "cuda"
 ) -> torch.Tensor:
     """QdpEngine amplitude encode → GPU float64 tensor (n, 4096)."""
-    engine = QdpEngine(device_id=device_id, precision="float64", backend=qdp_backend)
+    engine = Encoder(device_id=device_id, precision="float64", device=qdp_backend)
     qt = engine.encode(
         X.astype(np.float64),
         num_qubits=NUM_QUBITS,

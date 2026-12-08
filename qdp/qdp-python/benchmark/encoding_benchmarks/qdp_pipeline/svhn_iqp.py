@@ -21,7 +21,7 @@ QDP pipeline: SVHN (2-class), IQP encoding done once upfront, variational classi
 Pipeline:
   SVHN (32x32x3) -> Flatten (3072) -> binary filter (1 vs 7) -> subsample (500)
     -> StandardScaler -> PCA to n_qubits dims
-    -> features_to_iqp_params -> QdpEngine.encode(method="iqp") (one-time, GPU)
+    -> features_to_iqp_params -> Encoder.encode(method="iqp") (one-time, GPU)
     -> StatePrep(encoded) -> variational layers (Rot + ring CNOT) -> expval(PauliZ(0))
     -> square loss, optimizer, batched training
 
@@ -72,10 +72,10 @@ except ImportError as e:
     ) from e
 
 try:
-    from qumat_qdp import QdpEngine
+    from qumat.qdp import Encoder
 except ImportError as e:
     raise SystemExit(
-        "qumat_qdp is required. Install with: uv sync --group benchmark"
+        "qumat.qdp is required. Install with: uv sync --group benchmark"
     ) from e
 
 
@@ -178,7 +178,7 @@ def features_to_iqp_params(X: np.ndarray, n_qubits: int) -> np.ndarray:
 
 def encode_qdp(X_params: np.ndarray, n_qubits: int, device_id: int = 0) -> torch.Tensor:
     """QdpEngine IQP batch encode -> CUDA complex tensor."""
-    engine = QdpEngine(device_id=device_id, precision="float64")
+    engine = Encoder(device_id=device_id, precision="float64")
     qt = engine.encode(
         X_params.astype(np.float64),
         num_qubits=n_qubits,

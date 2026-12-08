@@ -30,6 +30,8 @@ pub mod pipeline;
 #[cfg(qdp_gpu_platform)]
 pub mod pool_metrics;
 #[cfg(qdp_gpu_platform)]
+pub mod simulator;
+#[cfg(qdp_gpu_platform)]
 pub(crate) mod validation;
 
 #[cfg(qdp_gpu_platform)]
@@ -48,6 +50,8 @@ pub use metrics::{
     trace_distance_f32, trace_distance_f64,
 };
 pub use pipeline::run_dual_stream_pipeline;
+#[cfg(target_os = "linux")]
+pub use simulator::StateVectorSimulator;
 
 #[cfg(qdp_gpu_platform)]
 pub use overlap_tracker::OverlapTracker;

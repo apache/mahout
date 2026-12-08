@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 if TYPE_CHECKING:
-    from qumat_qdp.loader import QuantumDataLoader
+    from qumat.qdp.loader import QuantumDataLoader
 
 torch = pytest.importorskip("torch")
 
@@ -42,13 +42,13 @@ class TestGpuAvailability:
         process, which is the regression this guards (a stub build previously
         aborted when GPU code ran).
         """
-        from qumat_qdp import is_native_cuda_available
+        from qumat.qdp import is_native_cuda_available
 
         assert isinstance(is_native_cuda_available(), bool)
 
     def test_is_native_cuda_available_matches_extension(self):
         """The helper mirrors the native ``_qdp.cuda_available()`` signal."""
-        from qumat_qdp import is_native_cuda_available
+        from qumat.qdp import is_native_cuda_available
 
         try:
             import _qdp
@@ -63,9 +63,9 @@ class TestGpuAvailability:
 # ---------------------------------------------------------------------------
 
 
-class TestLoaderBackendSelection:
+class TestLoaderDeviceSelection:
     def test_loader_helpers_cover_iqp_family_edges(self):
-        from qumat_qdp import loader as loader_mod
+        from qumat.qdp import loader as loader_mod
 
         _build_sample = getattr(loader_mod, "_build_sample")
         _sample_dim = getattr(loader_mod, "_sample_dim")
@@ -80,8 +80,8 @@ class TestLoaderBackendSelection:
 
     def test_cuda_backend_without_qdp_raises(self, monkeypatch):
         """The default ``cuda`` backend raises when _qdp is unavailable."""
-        from qumat_qdp import loader as loader_mod
-        from qumat_qdp.loader import QuantumDataLoader
+        from qumat.qdp import loader as loader_mod
+        from qumat.qdp.loader import QuantumDataLoader
 
         monkeypatch.setattr(loader_mod, "_get_qdp", lambda: None)
         ld = (
@@ -96,43 +96,43 @@ class TestLoaderBackendSelection:
 
     @staticmethod
     def _auto_loader() -> QuantumDataLoader:
-        from qumat_qdp.loader import QuantumDataLoader
+        from qumat.qdp.loader import QuantumDataLoader
 
         return (
             QuantumDataLoader(device_id=0)
-            .backend("auto")
+            .device("auto")
             .qubits(2)
             .encoding("amplitude")
             .batches(1, size=2)
             .source_synthetic()
         )
 
-    def test_backend_names(self):
-        from qumat_qdp.loader import QuantumDataLoader
+    def test_device_names(self):
+        from qumat.qdp.loader import QuantumDataLoader
 
-        assert QuantumDataLoader()._backend_name == "cuda"
-        assert QuantumDataLoader().backend("cuda")._backend_name == "cuda"
-        assert QuantumDataLoader().backend("amd")._backend_name == "amd"
-        assert QuantumDataLoader().backend("auto")._backend_name == "auto"
+        assert QuantumDataLoader()._device_name == "cuda"
+        assert QuantumDataLoader().device("cuda")._device_name == "cuda"
+        assert QuantumDataLoader().device("amd")._device_name == "amd"
+        assert QuantumDataLoader().device("auto")._device_name == "auto"
 
     @pytest.mark.parametrize("name", ["invalid", "rust", "pytorch"])
     def test_invalid_backend_raises(self, name):
-        from qumat_qdp.loader import QuantumDataLoader
+        from qumat.qdp.loader import QuantumDataLoader
 
         with pytest.raises(
             ValueError,
-            match=rf"backend must be one of \['amd', 'auto', 'cuda'\], got '{name}'",
+            match=rf"device must be one of \['amd', 'auto', 'cuda'\], got '{name}'",
         ):
-            QuantumDataLoader(device_id=0).backend(name)
+            QuantumDataLoader(device_id=0).device(name)
 
     def test_amd_backend_requires_rocm_runtime(self, monkeypatch):
-        from qumat_qdp import triton_amd
-        from qumat_qdp.loader import QuantumDataLoader
+        from qumat.qdp import triton_amd
+        from qumat.qdp.loader import QuantumDataLoader
 
         monkeypatch.setattr(triton_amd, "_is_rocm_runtime", lambda: False)
         ld = (
             QuantumDataLoader(device_id=0)
-            .backend("amd")
+            .device("amd")
             .qubits(2)
             .batches(1, size=2)
             .source_synthetic()
@@ -144,8 +144,8 @@ class TestLoaderBackendSelection:
         """``auto`` picks the Rust/CUDA iterator when CUDA is usable."""
         from types import SimpleNamespace
 
-        from qumat_qdp import loader as loader_mod
-        from qumat_qdp import triton_amd
+        from qumat.qdp import loader as loader_mod
+        from qumat.qdp import triton_amd
 
         class FakeEngine:
             def __init__(self, device_id) -> None:
@@ -160,16 +160,16 @@ class TestLoaderBackendSelection:
         monkeypatch.setattr(triton_amd, "is_triton_amd_available", lambda: True)
         batches = list(self._auto_loader())
         assert [b.value for b in batches] == ["rust-batch"]
-        assert batches[0].backend == "cuda"
+        assert batches[0].device == "cuda"
 
     def test_auto_backend_without_gpu_raises(self, monkeypatch):
         """With no GPU backend usable, ``auto`` raises."""
-        from qumat_qdp import loader as loader_mod
-        from qumat_qdp import triton_amd
+        from qumat.qdp import loader as loader_mod
+        from qumat.qdp import triton_amd
 
         monkeypatch.setattr(loader_mod, "_get_qdp", lambda: None)
         monkeypatch.setattr(triton_amd, "is_triton_amd_available", lambda: False)
-        with pytest.raises(RuntimeError, match="No QDP GPU backend is usable"):
+        with pytest.raises(RuntimeError, match="No QDP GPU device is usable"):
             list(self._auto_loader())
 
 
@@ -178,27 +178,28 @@ class TestLoaderBackendSelection:
 # ---------------------------------------------------------------------------
 
 
-class TestBenchmarkBackendSelection:
-    def test_backend_names(self):
-        from qumat_qdp.api import QdpBenchmark
+class TestBenchmarkDeviceSelection:
+    def test_device_names(self):
+        from api import QdpBenchmark
 
-        assert QdpBenchmark()._backend_name == "cuda"
+        assert QdpBenchmark()._device_name == "cuda"
         assert QdpBenchmark()._dtype == "f32"
-        assert QdpBenchmark().backend("cuda")._backend_name == "cuda"
-        assert QdpBenchmark().backend("amd")._backend_name == "amd"
+        assert QdpBenchmark().device("cuda")._device_name == "cuda"
+        assert QdpBenchmark().device("amd")._device_name == "amd"
 
     @pytest.mark.parametrize("name", ["invalid", "auto", "rust", "pytorch"])
     def test_invalid_backend_raises(self, name):
-        from qumat_qdp.api import QdpBenchmark
+        from api import QdpBenchmark
 
         with pytest.raises(ValueError, match=rf"'cuda' or 'amd', got '{name}'"):
-            QdpBenchmark().backend(name)
+            QdpBenchmark().device(name)
 
     def test_amd_backend_requires_rocm_runtime(self, monkeypatch):
-        from qumat_qdp import triton_amd
-        from qumat_qdp.api import QdpBenchmark
+        from api import QdpBenchmark
+
+        from qumat.qdp import triton_amd
 
         monkeypatch.setattr(triton_amd, "_is_rocm_runtime", lambda: False)
-        bench = QdpBenchmark().backend("amd").qubits(2).batches(1, size=2)
+        bench = QdpBenchmark().device("amd").qubits(2).batches(1, size=2)
         with pytest.raises(RuntimeError, match="Triton AMD backend unavailable"):
             bench.run_throughput()

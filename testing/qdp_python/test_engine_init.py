@@ -28,7 +28,8 @@ import pytest
 
 def test_engine_without_gpu_raises_runtime_error():
     import _qdp
-    from qumat_qdp import is_native_cuda_available
+
+    from qumat.qdp import is_native_cuda_available
 
     if is_native_cuda_available():
         pytest.skip("a CUDA device is available; nothing to check")
@@ -38,7 +39,8 @@ def test_engine_without_gpu_raises_runtime_error():
 
 def test_engine_without_gpu_float64_raises_runtime_error():
     import _qdp
-    from qumat_qdp import is_native_cuda_available
+
+    from qumat.qdp import is_native_cuda_available
 
     if is_native_cuda_available():
         pytest.skip("a CUDA device is available; nothing to check")

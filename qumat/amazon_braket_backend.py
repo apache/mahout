@@ -63,6 +63,28 @@ def create_empty_circuit(num_qubits: int | None = None) -> CircuitLike:
     return circuit
 
 
+# Backend contract (see qumat.backend_api).
+BIT_ORDER = "big"  # Braket: qubit 0 is the leftmost bit
+#: Circuit.initialize() checks this to fail when it is called, not at execution.
+SUPPORTS_STATE_INITIALIZATION = False
+ACCEPTS_DEVICE_STATE = False
+SUPPORTS_BATCH = False
+
+
+def counts_as_bitstrings(
+    raw_counts: Mapping[str, int], num_qubits: int
+) -> dict[str, int]:
+    return {str(bits): int(shots) for bits, shots in raw_counts.items()}
+
+
+def initialize_state(circuit: CircuitLike, amplitudes: Any) -> None:
+    raise NotImplementedError(
+        "initialize() is not supported on the Amazon Braket backend: the Braket "
+        "SDK has no instruction for preparing an arbitrary state vector. Use the "
+        "'qiskit' or 'cirq' backend to run a circuit on a QDP-encoded state."
+    )
+
+
 def apply_not_gate(circuit: CircuitLike, qubit_index: int) -> None:
     circuit.x(qubit_index)
 
@@ -75,6 +97,10 @@ def apply_cnot_gate(
     circuit: CircuitLike, control_qubit_index: int, target_qubit_index: int
 ) -> None:
     circuit.cnot(control_qubit_index, target_qubit_index)
+
+
+def apply_cz_gate(circuit: CircuitLike, qubit_index1: int, qubit_index2: int) -> None:
+    circuit.cz(qubit_index1, qubit_index2)
 
 
 def apply_toffoli_gate(
@@ -113,6 +139,10 @@ def apply_pauli_z_gate(circuit: CircuitLike, qubit_index: int) -> None:
 
 def apply_t_gate(circuit: CircuitLike, qubit_index: int) -> None:
     circuit.t(qubit_index)
+
+
+def apply_s_gate(circuit: CircuitLike, qubit_index: int) -> None:
+    circuit.s(qubit_index)
 
 
 def execute_circuit(

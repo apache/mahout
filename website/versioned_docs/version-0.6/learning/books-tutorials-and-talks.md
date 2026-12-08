@@ -92,6 +92,7 @@ In reverse chronological order, so that most recent talks are at the top.
 
 ### Qumat and QDP
 
+* [Accelerating Quantum Machine Learning: Building a GPU-Accelerated Data Plane (QDP) with Rust and CUDA](https://www.youtube.com/watch?v=EOVpmaPkJtc) - Guan-Ming (Wesley) Chiu and Kuan-Hao Huang at Community Over Code Glasgow 2026, Glasgow, October 2026.
 * [Accelerating Quantum Machine Learning: Building a GPU-Accelerated Data Plane in Apache Mahout](https://asia.communityovercode.org/sessions/general-1194670.html) - Jie-Kai Chang and Guan-Hua Wen at Community Over Code Asia 2026, Beijing, August 8, 2026.
 * [Introducing Qumat!](https://mirrors.dotsrc.org/fosdem/2025/k4401/fosdem-2025-5298-introducing-qumat-an-apache-mahout-joint-.av1.webm) - FOSDEM 2025, Brussels, February 2025.
 * [QuMat: Apache Mahout's Quantum Computing Interface](https://www.youtube.com/watch?v=tgFaUL1wYhY) - FOSSY 2024, Portland, August 2024.

@@ -19,10 +19,11 @@
 import numpy as np
 import pytest
 import torch
-from qumat_qdp import (
-    QdpBenchmark,
-    QdpTensor,
+from api import QdpBenchmark
+
+from qumat.qdp import (
     QuantumDataLoader,
+    QuantumTensor,
     is_triton_amd_available,
 )
 
@@ -37,7 +38,7 @@ pytestmark = [
 def _loader(encoding: str, num_qubits: int) -> QuantumDataLoader:
     return (
         QuantumDataLoader(device_id=0)
-        .backend("amd")
+        .device("amd")
         .qubits(num_qubits)
         .encoding(encoding)
         .batches(2, size=4)
@@ -52,8 +53,8 @@ def test_loader_synthetic_yields_device_tensors(encoding: str, num_qubits: int) 
     batches = list(_loader(encoding, num_qubits).source_synthetic())
     assert len(batches) == 2
     for batch in batches:
-        assert isinstance(batch, QdpTensor)
-        assert batch.backend == "amd"
+        assert isinstance(batch, QuantumTensor)
+        assert batch.device == "amd"
         out = torch.from_dlpack(batch)
         assert out.device.type == "cuda"
         assert out.shape == (4, 1 << num_qubits)
@@ -79,18 +80,18 @@ def test_loader_file_parquet_raises(tmp_path) -> None:
 
 
 def test_auto_picks_amd_without_native_cuda(monkeypatch: pytest.MonkeyPatch) -> None:
-    from qumat_qdp import loader as loader_mod
+    from qumat.qdp import loader as loader_mod
 
     monkeypatch.setattr(loader_mod, "_get_qdp", lambda: None)
     loader = (
         QuantumDataLoader(device_id=0)
-        .backend("auto")
+        .device("auto")
         .qubits(2)
         .batches(1, size=2)
         .source_synthetic()
     )
     batch = next(iter(loader))
-    assert batch.backend == "amd"
+    assert batch.device == "amd"
     assert torch.from_dlpack(batch).device.type == "cuda"
 
 
@@ -105,7 +106,7 @@ def test_as_torch_dataset_yields_tensors() -> None:
 def test_benchmark_throughput_and_latency(encoding: str) -> None:
     bench = (
         QdpBenchmark(device_id=0)
-        .backend("amd")
+        .device("amd")
         .qubits(6)
         .encoding(encoding)
         .batches(3, size=8)
@@ -122,7 +123,7 @@ def test_benchmark_throughput_and_latency(encoding: str) -> None:
 def test_benchmark_dtype_accepted(dtype: str) -> None:
     result = (
         QdpBenchmark(device_id=0)
-        .backend("amd")
+        .device("amd")
         .dtype(dtype)
         .qubits(4)
         .encoding("amplitude")

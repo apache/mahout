@@ -17,13 +17,30 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping, MutableMapping
+import math
+from collections.abc import Mapping, MutableMapping, Sequence
 from typing import Any
 
 import cirq
 import sympy
 
 SUPPORTED_SIMULATOR_TYPES = ("default",)
+
+# Backend contract (see qumat.backend_api).
+BIT_ORDER = "big"  # Cirq: qubit 0 is the most-significant bit
+SUPPORTS_STATE_INITIALIZATION = True
+ACCEPTS_DEVICE_STATE = False
+SUPPORTS_BATCH = False
+
+
+def counts_as_bitstrings(
+    raw_counts: Sequence[Mapping[int, int]], num_qubits: int
+) -> dict[str, int]:
+    # execute_circuit() returns a list holding one integer-keyed histogram.
+    return {
+        format(int(value), f"0{num_qubits}b"): int(shots)
+        for value, shots in raw_counts[0].items()
+    }
 
 
 def initialize_backend(backend_config: Mapping[str, Any]) -> cirq.Simulator:
@@ -48,6 +65,15 @@ def create_empty_circuit(num_qubits: int | None = None) -> cirq.Circuit:
     return circuit
 
 
+def initialize_state(circuit: cirq.Circuit, amplitudes: Any) -> None:
+    # StatePreparationChannel prepares ``amplitudes`` on the sorted LineQubits,
+    # so qubit 0 is the most-significant bit of the basis index, matching the
+    # ordering of get_final_state_vector().
+    num_qubits = int(round(math.log2(len(amplitudes))))
+    qubits = [cirq.LineQubit(i) for i in range(num_qubits)]
+    circuit.append(cirq.StatePreparationChannel(amplitudes).on(*qubits))
+
+
 def apply_not_gate(circuit: cirq.Circuit, qubit_index: int) -> None:
     qubit = cirq.LineQubit(qubit_index)
     circuit.append(cirq.X(qubit))
@@ -66,6 +92,12 @@ def apply_cnot_gate(
     control_qubit = cirq.LineQubit(control_qubit_index)
     target_qubit = cirq.LineQubit(target_qubit_index)
     circuit.append(cirq.CNOT(control_qubit, target_qubit))
+
+
+def apply_cz_gate(circuit: cirq.Circuit, qubit_index1: int, qubit_index2: int) -> None:
+    qubit1 = cirq.LineQubit(qubit_index1)
+    qubit2 = cirq.LineQubit(qubit_index2)
+    circuit.append(cirq.CZ(qubit1, qubit2))
 
 
 def apply_toffoli_gate(
@@ -120,6 +152,11 @@ def apply_t_gate(circuit: cirq.Circuit, qubit_index: int) -> None:
     circuit.append(cirq.T(qubit))
 
 
+def apply_s_gate(circuit: cirq.Circuit, qubit_index: int) -> None:
+    qubit = cirq.LineQubit(qubit_index)
+    circuit.append(cirq.S(qubit))
+
+
 def execute_circuit(
     circuit: cirq.Circuit,
     backend: cirq.Simulator,
@@ -136,7 +173,7 @@ def execute_circuit(
     # Ensure measurement is added to capture the results
     if not working_circuit.has_measurements():
         working_circuit.append(
-            cirq.measure(*working_circuit.all_qubits(), key="result")
+            cirq.measure(*sorted(working_circuit.all_qubits()), key="result")
         )
     simulator = cirq.Simulator()
     parameter_values = backend_config.get("parameter_values", None)

@@ -14,86 +14,69 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import importlib
-import sys
-from unittest.mock import patch
+"""Tests for the ``qumat.qdp`` subpackage when the native extension is absent.
+
+The pure-Python surface of ``qumat.qdp`` (device routing, loader builder,
+tensor facade, Triton AMD engine) must import cleanly without ``_qdp``, and
+selecting ``device="cuda"`` must fail with an actionable install message.
+"""
 
 import pytest
 
 
-def _reload_qdp_without_extension():
-    """
-    Safely reload qumat.qdp while simulating missing qumat_qdp and _qdp.
-    Restores sys.modules after execution to avoid test pollution.
-    """
-    original_qdp = sys.modules.get("qumat.qdp")
-    original_pkg = sys.modules.get("qumat_qdp")
-    original_ext = sys.modules.get("_qdp")
+def test_qumat_exposes_qdp_subpackage():
+    import qumat
 
-    try:
-        # Remove cached modules
-        sys.modules.pop("qumat.qdp", None)
-        sys.modules.pop("qumat_qdp", None)
-        sys.modules.pop("_qdp", None)
-
-        # Simulate the pure-Python package and native extension both missing.
-        with patch.dict(sys.modules, {"qumat_qdp": None, "_qdp": None}):
-            module = importlib.import_module("qumat.qdp")
-            return importlib.reload(module)
-
-    finally:
-        # Restore previous state
-        if original_qdp is not None:
-            sys.modules["qumat.qdp"] = original_qdp
-        else:
-            sys.modules.pop("qumat.qdp", None)
-
-        if original_pkg is not None:
-            sys.modules["qumat_qdp"] = original_pkg
-        else:
-            sys.modules.pop("qumat_qdp", None)
-
-        if original_ext is not None:
-            sys.modules["_qdp"] = original_ext
-        else:
-            sys.modules.pop("_qdp", None)
+    assert hasattr(qumat, "qdp")
+    assert "qdp" in qumat.__all__
 
 
-def test_qdp_import_fallback_warning():
-    with pytest.warns(ImportWarning):
-        qdp = _reload_qdp_without_extension()
-    assert qdp is not None
+def test_qdp_public_exports():
+    import qumat.qdp as qdp
+
+    for name in (
+        "Encoder",
+        "QuantumTensor",
+        "QuantumDataLoader",
+        "SUPPORTED_DEVICES",
+        "is_native_cuda_available",
+        "is_triton_amd_available",
+    ):
+        assert name in qdp.__all__, name
+        assert hasattr(qdp, name), name
 
 
-def test_qdp_engine_stub_raises_import_error():
-    with pytest.warns(ImportWarning):
-        qdp = _reload_qdp_without_extension()
+def test_supported_devices():
+    from qumat.qdp import SUPPORTED_DEVICES
 
-    with pytest.raises(ImportError, match="install"):
-        qdp.QdpEngine()
+    assert SUPPORTED_DEVICES == frozenset({"cuda", "amd"})
 
 
-def test_quantum_tensor_stub_raises_import_error():
-    with pytest.warns(ImportWarning):
-        qdp = _reload_qdp_without_extension()
+def test_unknown_device_rejected():
+    from qumat.qdp import Encoder
 
-    with pytest.raises(ImportError, match="install"):
-        qdp.QuantumTensor()
-
-
-def test_qdp_all_exports():
-    with pytest.warns(ImportWarning):
-        qdp = _reload_qdp_without_extension()
-
-    assert "QdpEngine" in qdp.__all__
-    assert "QuantumTensor" in qdp.__all__
+    with pytest.raises(ValueError, match="Unsupported device 'tpu'"):
+        Encoder(device="tpu")
 
 
-def test_make_stub_direct_call():
-    with pytest.warns(ImportWarning):
-        qdp = _reload_qdp_without_extension()
+def test_device_name_is_normalized(monkeypatch):
+    from qumat.qdp import engine as engine_mod
 
-    StubClass = qdp._make_stub("TestStub")
+    class FakeEngine:
+        def __init__(self, device_id: int = 0, precision: str = "float32") -> None:
+            pass
 
-    with pytest.raises(ImportError, match="install"):
-        StubClass()
+    monkeypatch.setattr(engine_mod, "_load_rust_cuda_engine_class", lambda: FakeEngine)
+    assert engine_mod.Encoder(device=" CUDA ").device == "cuda"
+
+
+def test_cuda_device_without_extension_has_install_hint(monkeypatch):
+    from qumat.qdp import engine as engine_mod
+    from qumat.qdp.devices import cuda as cuda_mod
+
+    monkeypatch.setattr(
+        engine_mod, "CudaDeviceEngine", cuda_mod._MissingCudaDeviceEngine
+    )
+
+    with pytest.raises(RuntimeError, match=r'pip install "qumat\[qdp\]"'):
+        engine_mod.Encoder(device="cuda")

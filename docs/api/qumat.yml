@@ -18,7 +18,7 @@ loaders:
     search_path:
       - ../..
     modules:
-      - qumat.qumat
+      - qumat.circuit
 
 # TODO: Trim this filter once the Python package exposes a cleaner public
 # surface for documentation generation.
