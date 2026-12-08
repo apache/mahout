@@ -19,7 +19,7 @@ mod dlpack;
 mod engine;
 mod loader;
 mod pytorch;
-#[cfg(target_os = "linux")]
+#[cfg(qdp_gpu_platform)]
 mod simulator;
 mod tensor;
 
@@ -30,7 +30,7 @@ use tensor::QuantumTensor;
 
 #[cfg(qdp_gpu_platform)]
 use loader::PyQuantumLoader;
-#[cfg(target_os = "linux")]
+#[cfg(qdp_gpu_platform)]
 use simulator::StateVectorSimulator;
 
 #[cfg(qdp_gpu_platform)]

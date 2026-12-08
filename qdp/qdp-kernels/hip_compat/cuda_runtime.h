@@ -36,6 +36,7 @@
 #define cudaError_t              hipError_t
 #define cudaSuccess              hipSuccess
 #define cudaErrorInvalidValue    hipErrorInvalidValue
+#define cudaErrorUnknown         hipErrorUnknown
 #define cudaStream_t             hipStream_t
 #define cudaGetLastError         hipGetLastError
 #define cudaGetDevice            hipGetDevice

@@ -28,7 +28,7 @@ use qdp_core::{Dtype, Encoding, QdpEngine as CoreEngine};
 use crate::loader::{
     PyQuantumLoader, config_from_args, parse_dtype, parse_null_handling, path_from_py,
 };
-#[cfg(target_os = "linux")]
+#[cfg(qdp_gpu_platform)]
 use crate::simulator::StateVectorSimulator;
 
 /// PyO3 wrapper for QdpEngine
@@ -77,7 +77,7 @@ impl QdpEngine {
     ///
     /// Returns:
     ///     StateVectorSimulator sharing this engine's GPU device
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     fn simulator(&self, num_qubits: usize) -> PyResult<StateVectorSimulator> {
         self.engine
             .simulator(num_qubits)
@@ -97,7 +97,7 @@ impl QdpEngine {
     ///
     /// Returns:
     ///     StateVectorSimulator holding the encoded state
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     #[pyo3(signature = (data, num_qubits, encoding_method="amplitude"))]
     fn encode_into_simulator(
         &self,
@@ -126,7 +126,7 @@ impl QdpEngine {
     ///
     /// Returns:
     ///     StateVectorSimulator holding ``data.shape[0]`` encoded states
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     #[pyo3(signature = (data, num_qubits, encoding_method="amplitude"))]
     fn encode_batch_into_simulator(
         &self,

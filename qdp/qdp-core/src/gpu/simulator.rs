@@ -27,7 +27,7 @@ use crate::gpu::cuda_ffi::cuda_runtime_available;
 use crate::gpu::encodings::validate_qubit_count;
 use crate::gpu::memory::{GpuStateVector, Precision};
 use crate::gpu::metrics::download_complex_f64;
-use cudarc::driver::{CudaDevice, DevicePtr, DevicePtrMut};
+use crate::gpu_rt::{CudaDevice, DevicePtr, DevicePtrMut};
 use std::ffi::c_void;
 use std::sync::Arc;
 

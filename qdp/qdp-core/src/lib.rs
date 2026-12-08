@@ -229,7 +229,7 @@ impl QdpEngine {
     ///
     /// The simulator shares the engine's device handle, so encoding and
     /// simulation run in one GPU context.
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     pub fn simulator(&self, num_qubits: usize) -> Result<crate::gpu::StateVectorSimulator> {
         crate::gpu::StateVectorSimulator::with_device(self.device.clone(), num_qubits)
     }
@@ -238,7 +238,7 @@ impl QdpEngine {
     ///
     /// The encoder's output buffer becomes the simulator's state, so the
     /// state is never copied between encoding and simulation.
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     pub fn encode_into_simulator(
         &self,
         data: &[f64],
@@ -256,7 +256,7 @@ impl QdpEngine {
     ///
     /// The simulator holds one state per sample, and every gate applied to it
     /// acts on all of them in a single kernel launch.
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     pub fn encode_batch_into_simulator(
         &self,
         batch_data: &[f64],

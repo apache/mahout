@@ -732,7 +732,7 @@ pub extern "C" fn launch_phase_encode_batch(
 // State-vector simulation kernels (src/simulate.cu)
 // ---------------------------------------------------------------------------
 
-#[cfg(all(target_os = "linux", not(qdp_no_cuda)))]
+#[cfg(all(qdp_gpu_platform, not(qdp_no_cuda)))]
 unsafe extern "C" {
     /// Apply a (controlled) single-qubit gate to a complex128 state.
     /// `matrix` is a HOST pointer to 8 doubles: (re, im) of m00, m01, m10, m11.
@@ -807,7 +807,7 @@ unsafe extern "C" {
     ) -> i32;
 }
 
-#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[cfg(any(not(qdp_gpu_platform), qdp_no_cuda))]
 #[unsafe(no_mangle)]
 pub extern "C" fn launch_sim_apply_gate(
     _state_d: *mut c_void,
@@ -820,7 +820,7 @@ pub extern "C" fn launch_sim_apply_gate(
     999
 }
 
-#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[cfg(any(not(qdp_gpu_platform), qdp_no_cuda))]
 #[unsafe(no_mangle)]
 pub extern "C" fn launch_sim_apply_swap(
     _state_d: *mut c_void,
@@ -833,7 +833,7 @@ pub extern "C" fn launch_sim_apply_swap(
     999
 }
 
-#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[cfg(any(not(qdp_gpu_platform), qdp_no_cuda))]
 #[unsafe(no_mangle)]
 pub extern "C" fn launch_sim_load_state(
     _src_d: *const c_void,
@@ -845,7 +845,7 @@ pub extern "C" fn launch_sim_load_state(
     999
 }
 
-#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[cfg(any(not(qdp_gpu_platform), qdp_no_cuda))]
 #[unsafe(no_mangle)]
 pub extern "C" fn launch_sim_norm_sq(
     _state_d: *const c_void,
@@ -855,7 +855,7 @@ pub extern "C" fn launch_sim_norm_sq(
     999
 }
 
-#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[cfg(any(not(qdp_gpu_platform), qdp_no_cuda))]
 #[unsafe(no_mangle)]
 pub extern "C" fn launch_sim_sample(
     _state_d: *const c_void,

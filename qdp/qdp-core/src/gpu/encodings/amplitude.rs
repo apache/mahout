@@ -1240,7 +1240,7 @@ impl AmplitudeEncoder {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, qdp_gpu_platform))]
 mod tests {
     use super::*;
     use crate::QdpEngine;

@@ -106,9 +106,12 @@ impl StateVectorSimulator {
 
         let (data, state_len, is_c64) = unsafe {
             let dl = &(*tensor.ptr).dl_tensor;
-            if !matches!(dl.device.device_type, DLDeviceType::kDLCUDA) {
+            if !matches!(
+                dl.device.device_type,
+                DLDeviceType::kDLCUDA | DLDeviceType::kDLROCM
+            ) {
                 return Err(PyValueError::new_err(
-                    "QuantumTensor is not on a CUDA device",
+                    "QuantumTensor is not on a CUDA/ROCm device",
                 ));
             }
             if dl.device.device_id as usize != self.inner.device_id() {

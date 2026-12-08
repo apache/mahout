@@ -33,6 +33,7 @@ const KERNEL_SOURCES: &[&str] = &[
     "src/validation.cu",
     "src/iqp.cu",
     "src/phase.cu",
+    "src/simulate.cu",
 ];
 
 /// Default AMD GPU target used only when QDP_HIP_ARCH_LIST is unset. Never hardcode
@@ -201,7 +202,7 @@ fn check_hip_consistency() {
 
 /// Compile the kernels with hipcc for AMD GPUs.
 ///
-/// Mirrors the CUDA branch in spirit (same six .cu sources, same `src/` include
+/// Mirrors the CUDA branch in spirit (same .cu sources, same `src/` include
 /// for kernel_config.h) but: targets are AMD `--offload-arch` values from
 /// QDP_HIP_ARCH_LIST (default gfx90a only when unset), the hip_compat/ shim dir
 /// is added to the include path so the sources' `<cuda_runtime.h>` /

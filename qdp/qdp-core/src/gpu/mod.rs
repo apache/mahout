@@ -50,7 +50,7 @@ pub use metrics::{
     trace_distance_f32, trace_distance_f64,
 };
 pub use pipeline::run_dual_stream_pipeline;
-#[cfg(target_os = "linux")]
+#[cfg(qdp_gpu_platform)]
 pub use simulator::StateVectorSimulator;
 
 #[cfg(qdp_gpu_platform)]

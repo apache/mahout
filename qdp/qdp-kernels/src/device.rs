@@ -116,6 +116,7 @@ mod hip {
     unsafe impl DeviceRepr for f64 {}
     unsafe impl DeviceRepr for i32 {}
     unsafe impl DeviceRepr for u32 {}
+    unsafe impl DeviceRepr for u64 {}
     unsafe impl DeviceRepr for usize {}
 
     /// Marker: an all-zero bit pattern is a valid value (enables alloc_zeros).
@@ -128,6 +129,7 @@ mod hip {
     unsafe impl ValidAsZeroBits for f64 {}
     unsafe impl ValidAsZeroBits for i32 {}
     unsafe impl ValidAsZeroBits for u32 {}
+    unsafe impl ValidAsZeroBits for u64 {}
     unsafe impl ValidAsZeroBits for usize {}
 
     /// Raw device-pointer accessors, matching cudarc's traits. The returned
