@@ -62,6 +62,13 @@ The T-Gate applies a **π/4 phase shift** to the qubit. It is essential for quan
 - $$T|0\rangle = |0\rangle$$
 - $$T|1\rangle = e^{i\pi/4} |1\rangle$$
 
+## Phase Gate (P Gate)
+The Phase gate applies a phase shift $\lambda$ to the $|1\rangle$ state and leaves $|0\rangle$ unchanged. Unlike the rotation gates, it is not a rotation about a fixed axis; $P(\pi) = Z$ and $P(\pi/2)$ equals the S-Gate up to a global phase.
+
+$$P(\lambda)|0\rangle = |0\rangle,\quad P(\lambda)|1\rangle = e^{i\lambda}|1\rangle$$
+
+In QuMat, apply it with `qumat.apply_phase_gate(qubit_index, angle)`. The angle is a float in radians, or a parameter name for parameterized circuits.
+
 ## CSWAP Gate (Controlled-SWAP / Fredkin Gate)
 The CSWAP gate, also known as the **Fredkin gate**, is a three-qubit gate that conditionally swaps the states of two target qubits based on the state of a control qubit. If the control qubit is in the $|1\rangle$ state, it swaps the states of the two target qubits; otherwise, it leaves them unchanged.
 
@@ -128,6 +135,7 @@ This gate is particularly useful in parameterized quantum circuits and variation
 - **Removed Pauli X Gate** (Merged into NOT Gate)
 - **Added T-Gate** (New Addition)
 - **Added S-Gate** (New Addition)
+- **Added Phase Gate** (New Addition)
 - **Added CSWAP Gate** (New Addition)
 - **Added U Gate** (New Addition)
 - **Fixed typos**
