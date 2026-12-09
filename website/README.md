@@ -172,7 +172,8 @@ qumat.apply_hadamard_gate(0)
 ### Current Versions
 
 Released versions are listed in `versions.json`. The first version in that file is
-served as `latest` at `/docs`; the editable current docs are served at `/docs/master`.
+labeled `<version> (latest release)` and served at `/docs`; the editable current docs
+are labeled `latest (development)` and served at `/docs/master`.
 
 ### Creating a New Version
 
