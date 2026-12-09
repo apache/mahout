@@ -12,6 +12,10 @@ on:
 
 jobs:
   check-links:
+    # Scheduled runs open a "Broken Links Report" issue, which only makes sense
+    # upstream. Forks usually have Issues disabled, so the run fails every day.
+    # Pull request and manual runs still work on forks.
+    if: github.event_name != 'schedule' || github.repository == 'apache/mahout'
     runs-on: ubuntu-latest
     permissions:
       issues: write # required for Broken Links Report
