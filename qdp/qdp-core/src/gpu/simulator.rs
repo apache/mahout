@@ -126,13 +126,20 @@ impl StateVectorSimulator {
     ///
     /// A complex128 state is adopted without a copy; a complex64 state is
     /// widened on the device first. A batch-encoded state becomes a batch
-    /// simulator with one state per sample.
+    /// simulator with one state per sample. `state` must live on `device`.
     pub fn from_state(device: Arc<CudaDevice>, state: GpuStateVector) -> Result<Self> {
         let num_states = state.num_samples.unwrap_or(1);
         if num_states == 0 {
             return Err(MahoutError::InvalidInput(
                 "Cannot simulate an empty batch".to_string(),
             ));
+        }
+        if state.device_id != device.ordinal() {
+            return Err(MahoutError::InvalidInput(format!(
+                "State is on CUDA device {}, simulator device is {}",
+                state.device_id,
+                device.ordinal()
+            )));
         }
         let num_qubits = state.num_qubits;
         validate_qubit_count(num_qubits)?;

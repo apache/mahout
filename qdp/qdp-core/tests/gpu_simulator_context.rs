@@ -28,6 +28,8 @@
 
 use cudarc::driver::{CudaDevice, DevicePtr, sys};
 use qdp_core::gpu::StateVectorSimulator;
+use qdp_core::gpu::memory::GpuStateVector;
+use qdp_core::{MahoutError, Precision};
 use std::ffi::c_void;
 
 mod common;
@@ -137,6 +139,22 @@ fn apply_swap_binds_own_context() {
 #[test]
 fn norm_sq_binds_own_context() {
     assert_leaves_own_context_current("norm_sq", |sim| sim.norm_sq().map(|_| ()));
+}
+
+/// `from_state` binds the device it is given, so a state that lives on
+/// another device has to be rejected rather than run on the wrong GPU.
+#[test]
+fn from_state_rejects_a_state_on_another_device() {
+    let Some(device) = common::cuda_device() else {
+        println!("SKIP: No CUDA device available");
+        return;
+    };
+    let mut state = GpuStateVector::new(&device, 2, Precision::Float64).unwrap();
+    // One GPU cannot hold a state elsewhere, so label it as if it did.
+    state.device_id = device.ordinal() + 1;
+
+    let result = StateVectorSimulator::from_state(device, state);
+    assert!(matches!(result, Err(MahoutError::InvalidInput(_))));
 }
 
 /// The case from #1612: another GPU's context is current when a simulator
