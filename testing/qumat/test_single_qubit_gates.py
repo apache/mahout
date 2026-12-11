@@ -707,6 +707,87 @@ class TestSGate:
         )
 
 
+@pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+class TestPhaseGate:
+    """Test class for the Phase gate P(lambda) = diag(1, e^{i*lambda})."""
+
+    def test_phase_pi_is_z(self, backend_name):
+        """P(pi) = Z; H-P(pi)-H should act like X and flip |0> to |1>."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_phase_gate(0, math.pi)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-P(pi)-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_phase_zero_is_identity(self, backend_name):
+        """P(0) is the identity; H-P(0)-H should return |0>."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_phase_gate(0, 0.0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-P(0)-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_phase_two_pi_is_identity(self, backend_name):
+        """P(2*pi) = I up to a global phase, which measurement cannot see."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_phase_gate(0, 2 * math.pi)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-P(2*pi)-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_phase_accepts_a_parameter_name(self, backend_name):
+        """A symbolic angle is bound at execution time like rx/ry/rz."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_phase_gate(0, "theta")
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit(parameter_values={"theta": math.pi})
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-P(theta=pi)-H, "
+            f"got probability {prob:.4f}"
+        )
+
+
 @pytest.mark.parametrize(
     "phase_applications",
     [
