@@ -112,3 +112,34 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -n auto testing/ -v
+
+  standalone-qdp-python:
+    # Guards #1614: syncing the standalone qdp/qdp-python project must install
+    # qumat via [tool.uv.sources] so qumat.qdp and the benchmark API import
+    # without the repo-root environment. The benchmark group pulls GPU stacks
+    # (tensorflow, pennylane-lightning[gpu]) this CPU runner cannot exercise,
+    # so the smoke syncs the dev group.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Sync standalone qdp-python environment
+        working-directory: qdp/qdp-python
+        run: uv sync --locked --group dev
+
+      - name: Smoke-import qumat.qdp and the benchmark API
+        working-directory: qdp/qdp-python
+        run: |
+          uv run python -c "import qumat.qdp"
+          uv run python -c "import sys; sys.path.insert(0, 'benchmark'); import api"

@@ -30,11 +30,13 @@ dynamic = ["version"]
 
 [dependency-groups]
 dev = [
+    "qumat",
     "pytest",
     "torch>=2.2,<=2.13.0",
     "triton>=3.0",
 ]
 benchmark = [
+    "qumat",
     "numpy>=1.24,<2.0",
     "pandas>=2.0",
     "pyarrow>=14.0",

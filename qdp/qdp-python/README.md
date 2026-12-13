@@ -28,6 +28,10 @@ source .venv/bin/activate
 uv sync --active --project qdp/qdp-python --group dev
 ```
 
+The `dev` and `benchmark` groups both include `qumat`, resolved from this
+repository via `[tool.uv.sources]`, so the synced environment can import
+`qumat.qdp` without the repo-root environment.
+
 Use `--active` so `uv` reuses the environment that already has the correct GPU
 runtime stack.
 
