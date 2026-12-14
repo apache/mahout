@@ -134,15 +134,29 @@ impl StateVectorSimulator {
                 "Cannot simulate an empty batch".to_string(),
             ));
         }
-        if state.device_id != device.ordinal() {
+        // Check the buffer itself as well as the public metadata fields, which
+        // callers can set to anything.
+        let owner = state.buffer_device_ordinal();
+        if state.device_id != device.ordinal() || owner != device.ordinal() {
             return Err(MahoutError::InvalidInput(format!(
-                "State is on CUDA device {}, simulator device is {}",
+                "State is on CUDA device {} (device_id {}), simulator device is {}",
+                owner,
                 state.device_id,
                 device.ordinal()
             )));
         }
         let num_qubits = state.num_qubits;
         validate_qubit_count(num_qubits)?;
+        let buffer_len = state.buffer_len();
+        if state.size_elements != buffer_len
+            || num_states.checked_mul(1usize << num_qubits) != Some(buffer_len)
+        {
+            return Err(MahoutError::InvalidInput(format!(
+                "State buffer holds {} amplitudes, which does not match size_elements {} \
+                 or {} state(s) of {} qubits",
+                buffer_len, state.size_elements, num_states, num_qubits
+            )));
+        }
         bind(&device)?;
         let state = match state.precision() {
             Precision::Float64 => state,
@@ -431,14 +445,27 @@ impl StateVectorSimulator {
         // Gate kernels are launched asynchronously; finish them before reading.
         self.synchronize()?;
 
+        // Reserve host memory fallibly: an infallible allocation that fails
+        // aborts the process under `panic = "abort"` instead of returning an error.
+        let too_many = || {
+            MahoutError::MemoryAllocation(format!(
+                "Cannot allocate host memory for {} shots on {} state(s)",
+                shots, self.num_states
+            ))
+        };
+        let total = self.num_states.checked_mul(shots).ok_or_else(too_many)?;
+        let mut outcomes: Vec<u64> = Vec::new();
+        outcomes.try_reserve_exact(total).map_err(|_| too_many())?;
+        outcomes.resize(total, 0);
+        let mut draws: Vec<f64> = Vec::new();
+        draws.try_reserve_exact(shots).map_err(|_| too_many())?;
+
         let mut rng_state = seed;
-        let mut outcomes = Vec::with_capacity(self.num_states * shots);
         for index in 0..self.num_states {
-            let draws: Vec<f64> = (0..shots)
-                .map(|_| {
-                    (splitmix64(&mut rng_state) >> 11) as f64 * (1.0 / 9_007_199_254_740_992.0)
-                })
-                .collect();
+            draws.clear();
+            draws.extend((0..shots).map(|_| {
+                (splitmix64(&mut rng_state) >> 11) as f64 * (1.0 / 9_007_199_254_740_992.0)
+            }));
             let draws_d = self.device.htod_sync_copy(&draws).map_err(|e| {
                 MahoutError::MemoryAllocation(format!(
                     "Failed to upload sampling draws to the GPU: {:?}",
@@ -464,10 +491,12 @@ impl StateVectorSimulator {
             };
             check(ret, "Sampling kernel")?;
 
-            let host = self.device.dtoh_sync_copy(&outcomes_d).map_err(|e| {
-                MahoutError::Cuda(format!("Failed to copy sampling outcomes to host: {:?}", e))
-            })?;
-            outcomes.extend(host);
+            let dst = &mut outcomes[index * shots..(index + 1) * shots];
+            self.device
+                .dtoh_sync_copy_into(&outcomes_d, dst)
+                .map_err(|e| {
+                    MahoutError::Cuda(format!("Failed to copy sampling outcomes to host: {:?}", e))
+                })?;
         }
         Ok(outcomes)
     }

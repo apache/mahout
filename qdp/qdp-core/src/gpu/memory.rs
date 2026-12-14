@@ -316,6 +316,27 @@ impl GpuStateVector {
         self.buffer.precision()
     }
 
+    /// Number of complex elements the device buffer actually holds, which
+    /// `num_qubits` and `size_elements` are not guaranteed to match.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn buffer_len(&self) -> usize {
+        use cudarc::driver::DeviceSlice;
+        match self.buffer.as_ref() {
+            BufferStorage::F32(buf) => DeviceSlice::len(&buf.slice),
+            BufferStorage::F64(buf) => DeviceSlice::len(&buf.slice),
+        }
+    }
+
+    /// Ordinal of the GPU that owns the device buffer, which `device_id` is
+    /// not guaranteed to match.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn buffer_device_ordinal(&self) -> usize {
+        match self.buffer.as_ref() {
+            BufferStorage::F32(buf) => buf.slice.device().ordinal(),
+            BufferStorage::F64(buf) => buf.slice.device().ordinal(),
+        }
+    }
+
     /// Get raw GPU pointer for DLPack/FFI
     ///
     /// # Safety
