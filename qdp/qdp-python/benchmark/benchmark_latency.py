@@ -18,7 +18,7 @@
 """
 Data-to-State latency benchmark: CPU RAM -> GPU VRAM.
 
-Run from qdp-python directory (qumat_qdp must be importable, e.g. via uv):
+Run from qdp-python directory (qumat.qdp must be importable, e.g. via uv):
     uv run python benchmark/benchmark_latency.py --qubits 16 \\
         --batches 200 --batch-size 64 --prefetch 16
 """
@@ -29,7 +29,7 @@ import argparse
 import time
 
 import torch
-from qumat_qdp import QdpBenchmark
+from api import QdpBenchmark
 
 from benchmark.utils import (
     normalize_batch,

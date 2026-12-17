@@ -14,14 +14,14 @@ const docsVersions = Object.fromEntries([
   [
     'current',
     {
-      label: 'master',
+      label: 'latest (development)',
       path: 'master',
     },
   ],
   ...releasedVersions.map((version, index) => [
     version,
     {
-      label: index === 0 ? 'latest' : version,
+      label: index === 0 ? `${version} (latest release)` : version,
       path: index === 0 ? '' : version,
     },
   ]),

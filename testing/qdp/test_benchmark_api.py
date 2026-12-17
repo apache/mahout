@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-# Allow importing benchmark API from qdp-python/benchmark and qumat_qdp from qdp-python
+# Allow importing the benchmark API from qdp-python/benchmark
 _sys = __import__("sys")
 _qdp_python = Path(__file__).resolve().parent.parent.parent / "qdp" / "qdp-python"
 _bench_dir = _qdp_python / "benchmark"

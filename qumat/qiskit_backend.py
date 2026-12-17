@@ -20,12 +20,25 @@ from collections.abc import Mapping, MutableMapping
 from typing import Any
 
 import qiskit
-from qiskit_aer import AerSimulator
+from qiskit_aer import AerError, AerSimulator
+
+# Backend contract (see qumat.backend_api).
+BIT_ORDER = "little"  # Qiskit: qubit 0 is the rightmost bit
+SUPPORTS_STATE_INITIALIZATION = True
+ACCEPTS_DEVICE_STATE = False
+SUPPORTS_BATCH = False
+
+
+def counts_as_bitstrings(
+    raw_counts: Mapping[str, int], num_qubits: int
+) -> dict[str, int]:
+    # Qiskit separates classical registers with spaces.
+    return {bits.replace(" ", ""): shots for bits, shots in raw_counts.items()}
 
 
 def initialize_backend(backend_config: Mapping[str, Any]) -> AerSimulator:
     backend_options = backend_config["backend_options"]
-    simulator_type = backend_options["simulator_type"]
+    simulator_type = backend_options.get("simulator_type", "aer_simulator")
     shots = backend_options.get("shots", 1)
 
     # Map legacy simulator types to AerSimulator methods
@@ -36,10 +49,17 @@ def initialize_backend(backend_config: Mapping[str, Any]) -> AerSimulator:
         "unitary_simulator": "unitary",
     }
 
-    if simulator_type in simulator_methods:
-        backend = AerSimulator(method=simulator_methods[simulator_type])
-    else:
-        backend = AerSimulator(method=simulator_type)
+    # Anything else is passed to Aer as a simulation method name.
+    method = simulator_methods.get(simulator_type, simulator_type)
+    try:
+        backend = AerSimulator(method=method)
+    except AerError as exc:
+        raise ValueError(
+            f"Unsupported simulator_type {simulator_type!r} for the Qiskit backend. "
+            f"Supported values: {', '.join(map(repr, simulator_methods))}, or an "
+            f"Aer simulation method: "
+            f"{', '.join(map(repr, AerSimulator().available_methods()))}."
+        ) from exc
 
     backend.shots = shots  # type: ignore[assignment, misc]  # runtime-settable
     return backend
@@ -50,6 +70,13 @@ def create_empty_circuit(num_qubits: int | None = None) -> qiskit.QuantumCircuit
         return qiskit.QuantumCircuit(num_qubits)
     else:
         return qiskit.QuantumCircuit()
+
+
+def initialize_state(circuit: qiskit.QuantumCircuit, amplitudes: Any) -> None:
+    # Qiskit's initialize() resets the qubits, then prepares ``amplitudes`` with
+    # qubit 0 as the least-significant bit of the basis index, matching the
+    # ordering of get_final_state_vector().
+    circuit.initialize(amplitudes, list(range(circuit.num_qubits)))
 
 
 def apply_not_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
@@ -70,6 +97,12 @@ def apply_cnot_gate(
     # Apply a CNOT gate (controlled-X gate) with the specified control and
     # target qubits
     circuit.cx(control_qubit_index, target_qubit_index)
+
+
+def apply_cz_gate(
+    circuit: qiskit.QuantumCircuit, qubit_index1: int, qubit_index2: int
+) -> None:
+    circuit.cz(qubit_index1, qubit_index2)
 
 
 def apply_toffoli_gate(
@@ -118,6 +151,11 @@ def apply_pauli_z_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None
 def apply_t_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
     # Apply a T gate (π/8 gate) on the specified qubit
     circuit.t(qubit_index)
+
+
+def apply_s_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
+    # Apply an S gate (phase gate, sqrt(Z)) on the specified qubit
+    circuit.s(qubit_index)
 
 
 def execute_circuit(
@@ -180,8 +218,13 @@ def get_final_state_vector(
         }
         working_circuit = working_circuit.assign_parameters(parameter_bindings)
 
-    # Simulate the circuit
-    transpiled_circuit = qiskit.transpile(working_circuit, simulator)
+    # Simulate the circuit. The optimization level is capped at 1 on purpose:
+    # from level 2 (Qiskit's default) the transpiler removes SWAP gates and
+    # records them as a permutation of the output qubits, which the saved
+    # state vector does not account for.
+    transpiled_circuit = qiskit.transpile(
+        working_circuit, simulator, optimization_level=1
+    )
     job = simulator.run(transpiled_circuit)
     result = job.result()
 

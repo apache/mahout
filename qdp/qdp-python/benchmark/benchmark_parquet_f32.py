@@ -54,7 +54,8 @@ import time
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from qumat_qdp import QuantumDataLoader
+
+from qumat.qdp import QuantumDataLoader
 
 
 def _generate_parquet(

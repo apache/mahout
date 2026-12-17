@@ -17,7 +17,7 @@
 
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config
 
@@ -29,7 +29,7 @@ class TestCreateCircuit:
     def test_create_empty_circuit(self, backend_name):
         """Test that create_empty_circuit works"""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit()
 
         assert qumat.circuit is not None
@@ -38,7 +38,7 @@ class TestCreateCircuit:
     def test_create_circuit_initializes_to_zero(self, backend_name, num_qubits):
         """Test that create_empty_circuit properly initializes all qubits to |0⟩."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         # Create circuit with specified number of qubits
         qumat.create_empty_circuit(num_qubits)
@@ -93,7 +93,7 @@ class TestDefaultShotsParameter:
         }
 
         backend_config = configs[backend_name]
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
         qumat.apply_hadamard_gate(0)
         qumat.apply_cnot_gate(0, 1)
@@ -111,53 +111,24 @@ class TestCircuitMutationPrevention:
     def test_execute_circuit_multiple_times_no_mutation(self, backend_name):
         """Test that executing a circuit multiple times doesn't mutate it"""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
         qumat.apply_hadamard_gate(0)
         qumat.apply_cnot_gate(0, 1)
 
+        # ``circuit`` is Mahout's own representation; backends only ever see a
+        # freshly translated copy, so executing cannot change it.
         assert qumat.circuit is not None
-        circuit = qumat.circuit
-
-        # Record initial circuit state
-        if backend_name == "cirq":
-            initial_length = len(circuit)
-            initial_has_measurements = circuit.has_measurements()
-        elif backend_name == "qiskit":
-            initial_length = len(circuit.data)
-        else:
-            initial_length = len(circuit.instructions)
+        initial_operations = list(qumat.circuit.operations)
 
         # Execute circuit multiple times
         result1 = qumat.execute_circuit()
         result2 = qumat.execute_circuit()
         result3 = qumat.execute_circuit()
 
-        # Verify circuit hasn't been mutated
-        assert qumat.circuit is not None
-        circuit_after = qumat.circuit
-        if backend_name == "cirq":
-            final_length = len(circuit_after)
-            final_has_measurements = circuit_after.has_measurements()
-            assert initial_length == final_length, (
-                f"Circuit length changed from {initial_length} to {final_length}. "
-                "Circuit was mutated!"
-            )
-            assert initial_has_measurements == final_has_measurements, (
-                "Circuit measurement state changed. Circuit was mutated!"
-            )
-        elif backend_name == "qiskit":
-            final_length = len(circuit_after.data)
-            assert initial_length == final_length, (
-                f"Circuit length changed from {initial_length} to {final_length}. "
-                "Circuit was mutated!"
-            )
-        else:
-            final_length = len(circuit_after.instructions)
-            assert initial_length == final_length, (
-                f"Circuit length changed from {initial_length} to {final_length}. "
-                "Circuit was mutated!"
-            )
+        assert qumat.circuit.operations == initial_operations, (
+            "Circuit was mutated by execution!"
+        )
 
         # Verify results are consistent (all should have same structure)
         if isinstance(result1, list):
@@ -176,25 +147,29 @@ class TestCircuitMutationPrevention:
 class TestBackendConfigValidation:
     """Test class for backend configuration validation."""
 
-    @pytest.mark.parametrize("invalid_config", [None, "not a dict"])
+    @pytest.mark.parametrize("invalid_config", [None, 42, ["qiskit"]])
     def test_invalid_type_raises_valueerror(self, invalid_config):
-        """Test that non-dictionary backend_config raises ValueError."""
+        """Test that non-dictionary backend_config raises ValueError.
+
+        A string is a backend name, so an unknown one is covered by
+        ``test_circuit.py::test_unknown_backend_raises_value_error``.
+        """
         with pytest.raises(ValueError, match="backend_config must be a dictionary"):
-            QuMat(invalid_config)
+            Circuit(invalid_config)
 
     def test_missing_backend_name_raises_keyerror(self):
         """Test that missing backend_name raises KeyError with helpful message."""
         config = {"backend_options": {"simulator_type": "aer_simulator", "shots": 1024}}
 
         with pytest.raises(KeyError, match="missing required key.*backend_name"):
-            QuMat(config)
+            Circuit(config)
 
     def test_missing_backend_options_raises_keyerror(self):
         """Test that missing backend_options raises KeyError with helpful message."""
         config = {"backend_name": "qiskit"}
 
         with pytest.raises(KeyError, match="missing required key.*backend_options"):
-            QuMat(config)
+            Circuit(config)
 
     def test_qiskit_custom_simulator_fallback(self):
         """Test that Qiskit backend accepts simulator types outside the legacy map."""
@@ -203,10 +178,76 @@ class TestBackendConfigValidation:
             "backend_options": {"simulator_type": "matrix_product_state"},
         }
 
-        qumat = QuMat(config)
+        qumat = Circuit(config)
 
         assert qumat.backend is not None
         assert qumat.backend.options.method == "matrix_product_state"
+
+    @pytest.mark.parametrize(
+        ("backend_name", "simulator_type", "supported"),
+        [
+            ("qiskit", "not_a_method", "'aer_simulator'"),
+            ("cirq", "density_matrix", "'default'"),
+            ("amazon_braket", "sv1", "'local'"),
+        ],
+    )
+    def test_unsupported_simulator_type_raises(
+        self, capsys, backend_name, simulator_type, supported
+    ):
+        """Every backend rejects an unknown simulator_type the same way (#1507).
+
+        It raises ValueError naming the bad value and the supported ones, and
+        prints nothing (the old behaviour printed a notice and carried on).
+        """
+        config = {
+            "backend_name": backend_name,
+            "backend_options": {"simulator_type": simulator_type, "shots": 10},
+        }
+
+        with pytest.raises(ValueError, match="Unsupported simulator_type") as excinfo:
+            Circuit(config)
+
+        message = str(excinfo.value)
+        assert repr(simulator_type) in message
+        assert supported in message
+        assert capsys.readouterr().out == ""
+
+    def test_qiskit_unsupported_simulator_type_chains_aer_error(self):
+        """The Qiskit ValueError keeps Aer's error as its cause and lists Aer methods."""
+        from qiskit_aer import AerError
+
+        config = {
+            "backend_name": "qiskit",
+            "backend_options": {"simulator_type": "bogus"},
+        }
+
+        with pytest.raises(ValueError) as excinfo:
+            Circuit(config)
+
+        assert isinstance(excinfo.value.__cause__, AerError)
+        assert "'matrix_product_state'" in str(excinfo.value)
+
+    @pytest.mark.parametrize("backend_options", [{}, {"simulator_type": "default"}])
+    def test_cirq_default_simulator_type_accepted(self, capsys, backend_options):
+        """Cirq still accepts 'default' or no simulator_type, without printing."""
+        qumat = Circuit({"backend_name": "cirq", "backend_options": backend_options})
+
+        assert qumat.backend is not None
+        assert capsys.readouterr().out == ""
+
+    def test_braket_local_simulator_type_accepted(self, capsys):
+        """'local' still selects Braket's offline simulator, without printing."""
+        from braket.devices import LocalSimulator
+
+        qumat = Circuit(
+            {
+                "backend_name": "amazon_braket",
+                "backend_options": {"simulator_type": "local", "shots": 10},
+            }
+        )
+
+        assert isinstance(qumat.backend, LocalSimulator)
+        assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
@@ -216,7 +257,7 @@ class TestCircuitDrawing:
     def test_draw_circuit_returns_output(self, backend_name):
         """Test that draw_circuit runs successfully and returns an output."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         qumat.create_empty_circuit(num_qubits=2)
         qumat.apply_hadamard_gate(0)

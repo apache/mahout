@@ -17,14 +17,15 @@
 from typing import Any
 
 import pytest
-import qumat_qdp
-from qumat_qdp import QdpEngine
-from qumat_qdp import backend as backend_mod
+
+import qumat.qdp
+from qumat.qdp import Encoder
+from qumat.qdp import engine as engine_mod
 
 
-def test_backend_routing_rejects_unknown_backend() -> None:
+def test_device_routing_rejects_unknown_device() -> None:
     with pytest.raises(ValueError):
-        QdpEngine(backend="unknown-backend")
+        Encoder(device="unknown-device")
 
 
 def test_create_encoder_engine_instantiates_python_facade(
@@ -35,14 +36,14 @@ def test_create_encoder_engine_instantiates_python_facade(
             return "ok"
 
     monkeypatch.setattr(
-        backend_mod,
+        engine_mod,
         "_select_engine_adapter",
         lambda *args, **kwargs: ("fake", FakeAdapter()),
     )
 
-    engine = QdpEngine(backend="cuda")
-    assert isinstance(engine, QdpEngine)
-    assert engine.backend == "fake"
+    engine = Encoder(device="cuda")
+    assert isinstance(engine, Encoder)
+    assert engine.device == "fake"
 
 
 def test_cuda_route_uses_rust_engine(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,19 +62,21 @@ def test_cuda_route_uses_rust_engine(monkeypatch: pytest.MonkeyPatch) -> None:
             return "rust-quantum-tensor"
 
     monkeypatch.setattr(
-        backend_mod, "_load_rust_cuda_engine_class", lambda: FakeRustEngine
+        engine_mod, "_load_rust_cuda_engine_class", lambda: FakeRustEngine
     )
 
-    engine = QdpEngine(device_id=3, precision="float64", backend="cuda")
+    engine = Encoder(device_id=3, precision="float64", device="cuda")
     value = engine.encode([1.0, 0.0], 1, "amplitude")
 
-    assert engine.backend == "cuda"
-    assert value == "rust-quantum-tensor"
+    assert engine.device == "cuda"
+    assert isinstance(value, qumat.qdp.QuantumTensor)
+    assert value.device == "cuda"
+    assert value.value == "rust-quantum-tensor"
     assert seen["init"] == {"device_id": 3, "precision": "float64"}
     assert seen["encode"]["encoding_method"] == "amplitude"
 
 
-def test_amd_route_returns_triton_output_directly(
+def test_amd_route_wraps_triton_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class FakeValue:
@@ -95,35 +98,37 @@ def test_amd_route_returns_triton_output_directly(
             return FakeValue()
 
     monkeypatch.setattr(
-        backend_mod,
+        engine_mod,
         "_load_triton_engine_type",
         lambda: (FakeTritonEngine, lambda: True),
     )
 
-    engine = QdpEngine(device_id=1, precision="float32", backend="amd")
+    engine = Encoder(device_id=1, precision="float32", device="amd")
     qt = engine.encode([1.0, 0.0], 1, "amplitude")
 
-    assert engine.backend == "amd"
-    assert isinstance(qt, FakeValue)
+    assert engine.device == "amd"
+    assert isinstance(qt, qumat.qdp.QuantumTensor)
+    assert qt.device == "amd"
+    assert isinstance(qt.value, FakeValue)
     assert qt.__dlpack_device__() == (2, 0)
 
 
-def test_missing_cuda_backend_fails_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
-    class MissingCudaBackendEngine:
+def test_missing_cuda_device_fails_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
+    class MissingCudaDeviceEngine:
         def __init__(self, device_id: int, precision: str) -> None:
             raise RuntimeError("_qdp.QdpEngine is unavailable.")
 
-    monkeypatch.setattr(backend_mod, "CudaBackendEngine", MissingCudaBackendEngine)
+    monkeypatch.setattr(engine_mod, "CudaDeviceEngine", MissingCudaDeviceEngine)
 
     with pytest.raises(RuntimeError, match="_qdp.QdpEngine is unavailable"):
-        QdpEngine(backend="cuda")
+        Encoder(device="cuda")
 
 
 def test_quantum_tensor_wrapper_requires_dlpack() -> None:
     with pytest.raises(RuntimeError):
-        qumat_qdp.QdpTensor(value=object(), backend="fake").__dlpack__()
+        qumat.qdp.QuantumTensor(value=object(), device="fake").__dlpack__()
 
 
 def test_package_exports_quantum_tensor_contract() -> None:
-    assert hasattr(qumat_qdp, "QuantumTensor")
-    assert hasattr(qumat_qdp, "QdpTensor")
+    assert hasattr(qumat.qdp, "QuantumTensor")
+    assert not hasattr(qumat.qdp, "QdpTensor")

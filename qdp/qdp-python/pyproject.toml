@@ -65,6 +65,6 @@ cache-keys = [
 ]
 
 [tool.maturin]
+# This wheel ships only the compiled `_qdp` extension. The Python-facing QDP
+# package lives in the `qumat` wheel as `qumat.qdp`.
 module-name = "_qdp"
-# Include qumat_qdp/ Python package in wheel alongside compiled _qdp extension
-python-packages = ["qumat_qdp"]

@@ -15,7 +15,7 @@
 # limitations under the License.
 
 # Import the QuantumComputer class from your package
-from qumat import QuMat
+from qumat import Circuit
 
 # Create an instance of QuantumComputer with a specific backend configuration
 backend_config = {
@@ -25,7 +25,7 @@ backend_config = {
         "shots": 1024,  # Number of shots for measurement
     },
 }
-qumat = QuMat(backend_config)
+qumat = Circuit(backend_config)
 
 # Create a quantum circuit
 qumat.create_empty_circuit(num_qubits=2)

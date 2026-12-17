@@ -21,57 +21,211 @@ from importlib import import_module
 from types import ModuleType
 from typing import Any
 
+from . import backend_api
+from .ir import CircuitIR
 
-class QuMat:
-    """Unified interface for quantum circuit operations across multiple backends.
+# DLPack device_type codes (see dlpack.h): kDLCPU is the only one NumPy can
+# import directly; everything else is routed through PyTorch and copied to host.
+_DLPACK_CPU_DEVICE_TYPE = 1
 
-    Provides a consistent API for creating and manipulating quantum circuits
-    using different quantum computing backends (Qiskit, Cirq, Amazon Braket).
-    Abstracts backend-specific details for gate operations, circuit execution,
-    and state measurement.
 
-    :param backend_config: Configuration dictionary for the quantum backend.
-        Must contain ``backend_name`` (str) and ``backend_options`` (dict).
-        The ``backend_options`` should include ``simulator_type`` and ``shots``.
-    :type backend_config: dict
+def _state_to_numpy(state: Any, num_qubits: int) -> Any:
+    """Convert an arbitrary state-vector input into a normalized 1-D complex array.
+
+    Accepts anything NumPy can wrap (lists, NumPy arrays), any DLPack producer
+    (``torch.Tensor``, a QDP ``QuantumTensor``), and the
+    ``[1, 2**n]`` shape QDP uses for a single encoded sample.  GPU-resident
+    producers are copied to host memory through PyTorch.
+
+    :param state: The state vector to convert.
+    :param num_qubits: Number of qubits the vector must describe.
+    :returns: A ``numpy.ndarray`` of dtype ``complex128`` and length ``2**num_qubits``.
+    :raises ValueError: If the vector has the wrong length, is batched, or is
+        not normalized.
+    :raises ImportError: If a GPU-resident DLPack producer is passed and
+        PyTorch is not installed.
+    """
+    import numpy as np
+
+    if hasattr(state, "__dlpack__") and not isinstance(state, np.ndarray):
+        device_type = None
+        if hasattr(state, "__dlpack_device__"):
+            device_type = state.__dlpack_device__()[0]
+        if device_type == _DLPACK_CPU_DEVICE_TYPE:
+            array = np.from_dlpack(state)
+        else:
+            try:
+                import torch
+            except ImportError as exc:
+                raise ImportError(
+                    "initialize() received a GPU-resident DLPack tensor; PyTorch "
+                    "is required to copy it to host memory."
+                ) from exc
+            array = torch.from_dlpack(state).detach().cpu().numpy()
+    else:
+        array = np.asarray(state)
+
+    array = np.asarray(array, dtype=np.complex128)
+    if array.ndim == 2 and array.shape[0] == 1:
+        # QDP returns a single encoded sample as shape [1, 2**n].
+        array = array[0]
+    if array.ndim != 1:
+        raise ValueError(
+            "state must be a 1-D state vector (or shape [1, 2**n]); batched "
+            f"states are not supported, got shape {array.shape}"
+        )
+    expected = 2**num_qubits
+    if array.shape[0] != expected:
+        raise ValueError(
+            f"state vector length {array.shape[0]} does not match "
+            f"{num_qubits} qubits (expected {expected})"
+        )
+    norm = float(np.linalg.norm(array))
+    if not np.isclose(norm, 1.0, atol=1e-6):
+        raise ValueError(f"state vector must be normalized, got norm {norm:.6g}")
+    return array
+
+
+#: Circuit backends ``Circuit`` can run on. ``"qdp"`` is Mahout's own GPU
+#: engine (CUDA only); the others translate the circuit to a third-party framework.
+SUPPORTED_BACKENDS = ("qiskit", "cirq", "amazon_braket", "qdp")
+
+# pip extra that provides each backend's framework.
+_BACKEND_EXTRAS = {
+    "qiskit": "qiskit",
+    "cirq": "cirq",
+    "amazon_braket": "braket",
+    "qdp": "qdp",
+}
+
+
+class Circuit:
+    """A quantum circuit that runs on a selectable backend.
+
+    Provides one API for building circuits and executing them on Qiskit,
+    Cirq, Amazon Braket, or QDP (Mahout's own GPU engine)::
+
+        qc = Circuit(backend="qiskit", shots=1000)
+        qc.create_empty_circuit(num_qubits=2)
+        qc.apply_hadamard_gate(0)
+        qc.apply_cnot_gate(0, 1)
+        counts = qc.execute_circuit()
+
+    ``backend`` says *which framework executes the circuit*.  It is a
+    different axis from the ``device`` of ``qumat.Encoder``, which says *which
+    GPU platform encodes the data*.
+
+    Pass ``encoder=`` to tie a circuit to an ``Encoder``, so both use the
+    same GPU without naming it twice::
+
+        encoder = Encoder(device="cuda", device_id=1)
+        qc = Circuit(backend="qdp", encoder=encoder)
+
+    The legacy configuration dictionary is still accepted, positionally or as
+    ``backend_config=``::
+
+        Circuit({"backend_name": "qiskit", "backend_options": {"shots": 1000}})
+
+    :param backend: Backend name, one of ``SUPPORTED_BACKENDS``, or a legacy
+        configuration dictionary with ``backend_name`` and ``backend_options``.
+    :type backend: str | dict
+    :param backend_options: Backend-specific options such as ``shots`` and
+        ``simulator_type``, used only together with a backend name.
     """
 
-    def __init__(self, backend_config: Mapping[str, Any] | None) -> None:
-        """Create a QuMat instance with the specified backend configuration.
+    def __init__(
+        self,
+        backend: str | Mapping[str, Any] | None = None,
+        *,
+        backend_config: Mapping[str, Any] | None = None,
+        encoder: Any | None = None,
+        **backend_options: Any,
+    ) -> None:
+        """Create a circuit bound to the selected backend.
 
-        :param backend_config: Configuration dictionary containing backend name
-            and options. Required keys:
-            - ``backend_name``: Name of the backend (e.g., "qiskit", "cirq", "amazon_braket")
-            - ``backend_options``: Dictionary with backend-specific options
-        :type backend_config: dict
-        :raises ImportError: If the specified backend module cannot be imported.
-        :raises ValueError: If backend_config is not a dictionary.
-        :raises KeyError: If required configuration keys are missing.
+        :param backend: Backend name (``"qiskit"``, ``"cirq"``,
+            ``"amazon_braket"``, ``"qdp"``) or a legacy configuration dictionary.
+        :type backend: str | dict
+        :param backend_config: Legacy configuration dictionary with the keys
+            ``backend_name`` and ``backend_options``.
+        :type backend_config: dict, optional
+        :param encoder: An ``Encoder`` this circuit follows.  ``load_data()``
+            encodes with it, and on the ``"qdp"`` backend the gates run on the
+            encoder's own engine, so the GPU is chosen once, on the encoder.
+        :type encoder: qumat.Encoder, optional
+        :param backend_options: Backend-specific options (``shots``,
+            ``simulator_type``, ...), used together with a backend name.
+        :raises ValueError: If no valid backend is given, the backend name is
+            unknown, options are mixed with a configuration dictionary, or
+            ``encoder`` cannot be used with the backend.
+        :raises KeyError: If a configuration dictionary lacks required keys.
+        :raises ImportError: If the backend's framework is not installed.
         """
-        if not isinstance(backend_config, dict):
-            raise ValueError(
-                f"backend_config must be a dictionary, got {type(backend_config).__name__}"
-            )
+        if isinstance(backend, str):
+            if backend_config is not None:
+                raise ValueError(
+                    "pass either a backend name or backend_config, not both"
+                )
+            config: Any = {
+                "backend_name": backend,
+                "backend_options": dict(backend_options),
+            }
+        else:
+            config = backend if backend is not None else backend_config
+            if backend is not None and backend_config is not None:
+                raise ValueError("pass either backend or backend_config, not both")
+            if not isinstance(config, dict):
+                raise ValueError(
+                    "backend_config must be a dictionary, or pass a backend name "
+                    f"such as Circuit(backend='qiskit'); got {type(config).__name__}"
+                )
+            if backend_options:
+                raise ValueError(
+                    "backend options given as keyword arguments require a backend "
+                    "name, e.g. Circuit(backend='qiskit', shots=1000); put them in "
+                    "'backend_options' when passing a configuration dictionary"
+                )
 
-        if "backend_name" not in backend_config:
+        if "backend_name" not in config:
             raise KeyError(
                 "backend_config is missing required key 'backend_name'. "
                 "Please provide a backend name (e.g., 'qiskit', 'cirq', 'amazon_braket')"
             )
 
-        if "backend_options" not in backend_config:
+        if "backend_options" not in config:
             raise KeyError(
                 "backend_config is missing required key 'backend_options'. "
                 "Please provide a dictionary with backend-specific options "
             )
 
-        self.backend_config: dict[str, Any] = dict(backend_config)
+        self.backend_config: dict[str, Any] = dict(config)
         self.backend_name: str = self.backend_config["backend_name"]
-        self.backend_module: ModuleType = import_module(
-            f".{self.backend_name}_backend", package="qumat"
-        )
-        self.backend = self.backend_module.initialize_backend(self.backend_config)
-        self.circuit: Any | None = None
+        if self.backend_name not in SUPPORTED_BACKENDS:
+            raise ValueError(
+                f"Unsupported backend {self.backend_name!r}. "
+                f"Use one of: {', '.join(SUPPORTED_BACKENDS)}."
+            )
+        try:
+            self.backend_module: ModuleType = import_module(
+                f".{self.backend_name}_backend", package="qumat"
+            )
+        except ImportError as exc:
+            extra = _BACKEND_EXTRAS[self.backend_name]
+            raise ImportError(
+                f"The {self.backend_name!r} backend is not installed "
+                f"(missing module {exc.name!r}). Install it with: "
+                f'pip install "qumat[{extra}]"'
+            ) from exc
+        backend_api.validate_backend(self.backend_module, self.backend_name)
+        self.encoder: Any | None = encoder
+        if encoder is not None and self.backend_module.ACCEPTS_DEVICE_STATE:
+            # The backend runs on the encoder's own engine.
+            self.backend = self.backend_module.initialize_backend(
+                self.backend_config, encoder=encoder
+            )
+        else:
+            self.backend = self.backend_module.initialize_backend(self.backend_config)
+        self.circuit: CircuitIR | None = None
         self.num_qubits: int | None = None
         self.parameters: dict[str, float | None] = {}
 
@@ -85,7 +239,179 @@ class QuMat:
         :type num_qubits: int | None, optional
         """
         self.num_qubits = num_qubits
-        self.circuit = self.backend_module.create_empty_circuit(num_qubits)
+        self.circuit = CircuitIR(num_qubits=num_qubits)
+        # Parameters belong to the circuit, so a new circuit starts with none.
+        self.parameters = {}
+
+    @property
+    def _ir(self) -> CircuitIR:
+        """The circuit being built; raises if none has been created."""
+        self._ensure_circuit_initialized()
+        assert self.circuit is not None
+        return self.circuit
+
+    def to_native(self) -> Any:
+        """Translate the circuit into the selected backend's own circuit object.
+
+        ``Circuit.circuit`` is Mahout's backend-independent representation
+        (``qumat.ir.CircuitIR``).  This returns a freshly built
+        ``qiskit.QuantumCircuit``, ``cirq.Circuit``, or Braket ``Circuit`` for
+        use with framework-specific tools.  Changes made to the returned
+        object are not reflected back into this circuit.
+
+        :returns: The backend-native circuit object.
+        :rtype: object
+        :raises RuntimeError: If the circuit has not been initialized.
+        """
+        return self._ir.to_native(self.backend_module)
+
+    def initialize(self, state: Any) -> None:
+        """Prepare all qubits of the circuit in an arbitrary state vector.
+
+        This is the bridge between encoding and circuits: encode classical data with
+        ``qumat.qdp.Encoder`` and hand the resulting state to a circuit::
+
+            engine = qumat.qdp.Encoder(device="cuda")
+            state = engine.encode(data, num_qubits=2, encoding_method="amplitude")
+
+            qc = Circuit(backend="qiskit")
+            qc.create_empty_circuit(num_qubits=2)
+            qc.initialize(state)
+            qc.apply_hadamard_gate(0)
+
+        Call it right after ``create_empty_circuit(num_qubits)`` and before
+        applying gates; the preparation resets the qubits, so gates applied
+        earlier are discarded.  The vector uses Qumat's bit order on every
+        backend (qubit 0 is the least-significant bit of the index), the same
+        order ``get_final_state_vector()`` returns, so ``initialize(v)``
+        followed by ``get_final_state_vector()`` returns ``v``.
+
+        :param state: A state vector of length ``2**num_qubits``: a list, a
+            NumPy array, a ``torch.Tensor``, or a QDP ``QuantumTensor`` (shape ``[1, 2**num_qubits]`` is accepted).  GPU-resident
+            tensors are copied to host memory via PyTorch.
+        :type state: Any
+        :raises RuntimeError: If the circuit has not been created, or was
+            created without an explicit ``num_qubits``.
+        :raises ValueError: If the vector has the wrong length, is batched, or
+            is not normalized.
+        :raises NotImplementedError: If the selected backend cannot prepare an
+            arbitrary state (Amazon Braket).
+
+        On the ``"qdp"`` backend a QDP tensor on a CUDA device is loaded on
+        the device, with no copy to host memory.
+        """
+        self._ensure_circuit_initialized()
+        if self.num_qubits is None:
+            raise RuntimeError(
+                "initialize() requires a circuit created with an explicit qubit "
+                "count: call create_empty_circuit(num_qubits) first."
+            )
+        if self.backend_module.ACCEPTS_DEVICE_STATE:
+            # The backend loads a GPU-resident tensor on the device itself.
+            prepared = self.backend_module.prepare_state(state, self.num_qubits)
+        else:
+            prepared = _state_to_numpy(state, self.num_qubits)
+            if not self.backend_module.SUPPORTS_STATE_INITIALIZATION:
+                # Fail now rather than at execution time; the backend raises.
+                self.backend_module.initialize_state(None, prepared)
+        # Preparing a state resets the qubits, so earlier gates are dropped.
+        self._ir.operations.clear()
+        self._ir.initial_state = prepared
+        self._ir.batch_size = None
+
+    def load_data(
+        self,
+        data: Any,
+        encoding_method: str = "amplitude",
+        device: str | None = None,
+    ) -> None:
+        """Encode classical data with QDP and start the circuit in that state.
+
+        This is the one-step form of ``Encoder.encode()`` followed by
+        ``initialize()``::
+
+            qc = Circuit(backend="qdp", shots=1000)
+            qc.create_empty_circuit(num_qubits=2)
+            qc.load_data([1.0, 2.0, 3.0, 4.0], encoding_method="amplitude")
+            qc.apply_hadamard_gate(0)
+            counts = qc.execute_circuit()
+
+        On the ``"qdp"`` backend the data is encoded straight into the GPU
+        buffer the gates then run on, so the state is never copied.  Other
+        backends encode with the circuit's ``encoder`` (or a new one on
+        ``device``) and copy the state to host memory.
+
+        Like ``initialize()``, call it before applying gates; gates applied
+        earlier are discarded.
+
+        :param data: One sample of classical data (a list or 1-D array), or
+            on the ``"qdp"`` backend a batch of samples (a 2-D array, one
+            sample per row).  With a batch, the same circuit runs on every
+            sample: ``execute_circuit()`` returns one counts dictionary per
+            sample and ``get_final_state_vector()`` returns one row per sample.
+        :type data: Any
+        :param encoding_method: QDP encoding, such as ``"amplitude"``,
+            ``"angle"``, or ``"basis"``.
+        :type encoding_method: str
+        :param device: GPU device to encode on for backends other than
+            ``"qdp"``, ``"cuda"`` (the default) or ``"amd"``.  Leave it unset
+            when the circuit was created with ``encoder=``; that encoder is
+            used.
+        :type device: str, optional
+        :raises RuntimeError: If the circuit has not been created, was created
+            without an explicit ``num_qubits``, or QDP is not available.
+        :raises NotImplementedError: If a batch is given to a backend that
+            runs one state at a time.
+        :raises ValueError: If ``device`` disagrees with the circuit's encoder.
+        """
+        self._ensure_circuit_initialized()
+        if self.num_qubits is None:
+            raise RuntimeError(
+                "load_data() requires a circuit created with an explicit qubit "
+                "count: call create_empty_circuit(num_qubits) first."
+            )
+        import numpy as np
+
+        array = np.asarray(data, dtype=np.float64)
+        if array.ndim not in (1, 2):
+            raise ValueError(
+                "data must be one sample (1-D) or a batch of samples (2-D), "
+                f"got an array with {array.ndim} dimensions"
+            )
+        batch_size = array.shape[0] if array.ndim == 2 else None
+        if batch_size is not None and not self.backend_module.SUPPORTS_BATCH:
+            raise NotImplementedError(
+                f"The {self.backend_name!r} backend runs one state at a time. "
+                "Use backend='qdp' to run a circuit over a batch of samples, "
+                "or call load_data() once per sample."
+            )
+
+        if self.backend_module.ACCEPTS_DEVICE_STATE:
+            if device not in (None, "cuda"):
+                raise ValueError(
+                    f"device={device!r} cannot be used with the "
+                    f"{self.backend_name!r} backend, which encodes on its own "
+                    "CUDA engine. Omit device."
+                )
+            self._ir.operations.clear()
+            self._ir.initial_state = self.backend_module.EncodedInput(
+                array, encoding_method
+            )
+            self._ir.batch_size = batch_size
+            return
+
+        encoder = self.encoder
+        if encoder is None:
+            from .qdp import Encoder
+
+            encoder = Encoder(device=device or "cuda")
+        elif device is not None and device != encoder.device:
+            raise ValueError(
+                f"device={device!r} conflicts with this circuit's encoder, which "
+                f"uses device={encoder.device!r}. Omit device to use the encoder."
+            )
+        state = encoder.encode(array, self.num_qubits, encoding_method)
+        self.initialize(state)
 
     def _ensure_circuit_initialized(self) -> None:
         """Ensure the circuit has been created before operations.
@@ -137,7 +463,7 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_not_gate(self.circuit, qubit_index)
+        self._ir.append("not", qubit_index)
 
     def apply_hadamard_gate(self, qubit_index: int) -> None:
         """Apply a Hadamard gate to the specified qubit.
@@ -151,7 +477,7 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_hadamard_gate(self.circuit, qubit_index)
+        self._ir.append("hadamard", qubit_index)
 
     def apply_cnot_gate(
         self, control_qubit_index: int, target_qubit_index: int
@@ -170,9 +496,24 @@ class QuMat:
         self._ensure_circuit_initialized()
         self._validate_qubit_index(control_qubit_index, "control_qubit_index")
         self._validate_qubit_index(target_qubit_index, "target_qubit_index")
-        self.backend_module.apply_cnot_gate(
-            self.circuit, control_qubit_index, target_qubit_index
-        )
+        self._ir.append("cnot", control_qubit_index, target_qubit_index)
+
+    def apply_cz_gate(self, qubit_index1: int, qubit_index2: int) -> None:
+        """Apply a controlled-Z gate between two qubits.
+
+        The gate leaves the computational basis states unchanged except for
+        applying a phase of -1 to |11>.
+
+        :param qubit_index1: Index of the first qubit.
+        :type qubit_index1: int
+        :param qubit_index2: Index of the second qubit.
+        :type qubit_index2: int
+        :raises RuntimeError: If the circuit has not been initialized.
+        """
+        self._ensure_circuit_initialized()
+        self._validate_qubit_index(qubit_index1, "qubit_index1")
+        self._validate_qubit_index(qubit_index2, "qubit_index2")
+        self._ir.append("cz", qubit_index1, qubit_index2)
 
     def apply_toffoli_gate(
         self,
@@ -197,8 +538,8 @@ class QuMat:
         self._validate_qubit_index(control_qubit_index1, "control_qubit_index1")
         self._validate_qubit_index(control_qubit_index2, "control_qubit_index2")
         self._validate_qubit_index(target_qubit_index, "target_qubit_index")
-        self.backend_module.apply_toffoli_gate(
-            self.circuit, control_qubit_index1, control_qubit_index2, target_qubit_index
+        self._ir.append(
+            "toffoli", control_qubit_index1, control_qubit_index2, target_qubit_index
         )
 
     def apply_swap_gate(self, qubit_index1: int, qubit_index2: int) -> None:
@@ -213,7 +554,7 @@ class QuMat:
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index1, "qubit_index1")
         self._validate_qubit_index(qubit_index2, "qubit_index2")
-        self.backend_module.apply_swap_gate(self.circuit, qubit_index1, qubit_index2)
+        self._ir.append("swap", qubit_index1, qubit_index2)
 
     def apply_cswap_gate(
         self,
@@ -238,8 +579,8 @@ class QuMat:
         self._validate_qubit_index(control_qubit_index, "control_qubit_index")
         self._validate_qubit_index(target_qubit_index1, "target_qubit_index1")
         self._validate_qubit_index(target_qubit_index2, "target_qubit_index2")
-        self.backend_module.apply_cswap_gate(
-            self.circuit, control_qubit_index, target_qubit_index1, target_qubit_index2
+        self._ir.append(
+            "cswap", control_qubit_index, target_qubit_index1, target_qubit_index2
         )
 
     def apply_pauli_x_gate(self, qubit_index: int) -> None:
@@ -254,7 +595,7 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_pauli_x_gate(self.circuit, qubit_index)
+        self._ir.append("pauli_x", qubit_index)
 
     def apply_pauli_y_gate(self, qubit_index: int) -> None:
         """Apply a Pauli-Y gate to the specified qubit.
@@ -268,7 +609,7 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_pauli_y_gate(self.circuit, qubit_index)
+        self._ir.append("pauli_y", qubit_index)
 
     def apply_pauli_z_gate(self, qubit_index: int) -> None:
         """Apply a Pauli-Z gate to the specified qubit.
@@ -282,7 +623,7 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_pauli_z_gate(self.circuit, qubit_index)
+        self._ir.append("pauli_z", qubit_index)
 
     def apply_t_gate(self, qubit_index: int) -> None:
         """Apply a T-gate (π/8 gate) to the specified qubit.
@@ -297,7 +638,23 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_t_gate(self.circuit, qubit_index)
+        self._ir.append("t", qubit_index)
+
+    def apply_s_gate(self, qubit_index: int) -> None:
+        """Apply an S-gate (phase gate, the square root of Pauli-Z).
+
+        Applies a relative pi/2 phase (multiplies the |1> state by i), so
+        S^2 = Z and T^2 = S.  S is a Clifford gate: together with Hadamard
+        and CNOT it generates the Clifford group, which is not universal on
+        its own.
+
+        :param qubit_index: Index of the qubit.
+        :type qubit_index: int
+        :raises RuntimeError: If the circuit has not been initialized.
+        """
+        self._ensure_circuit_initialized()
+        self._validate_qubit_index(qubit_index)
+        self._ir.append("s", qubit_index)
 
     def execute_circuit(
         self, parameter_values: Mapping[str, float] | None = None
@@ -310,19 +667,18 @@ class QuMat:
         :param parameter_values: Dictionary mapping parameter names to numerical
             values. Binds these values to circuit parameters before execution.
         :type parameter_values: dict, optional
-        :returns: Measurement results. Format depends on the backend:
-            - Qiskit/Braket: Dictionary with state strings as keys and counts as values
-            - Cirq: List of dictionaries with integer states as keys
-        :rtype: dict | list[dict]
+        :returns: Measurement counts as ``{bitstring: shots}``, identical on
+            every backend.  Each bitstring has one character per qubit with
+            qubit 0 rightmost, so ``"01"`` means qubit 0 measured 1 and
+            qubit 1 measured 0.  After ``load_data()`` with a batch, a list
+            with one such dictionary per sample.
+        :rtype: dict[str, int] | list[dict[str, int]]
         :raises RuntimeError: If the circuit has not been initialized.
         """
         self._ensure_circuit_initialized()
         if self.num_qubits == 0:
             shots = self.backend_config["backend_options"].get("shots", 1)
-            if self.backend_name == "cirq":
-                return [{0: shots}]
-            else:
-                return {"": shots}
+            return {"": shots}
 
         if parameter_values:
             self.bind_parameters(parameter_values)
@@ -345,9 +701,16 @@ class QuMat:
             )
 
         self.backend_config["parameter_values"] = bound_parameters
-        return self.backend_module.execute_circuit(
-            self.circuit, self.backend, self.backend_config
+        raw = self.backend_module.execute_circuit(
+            self.to_native(), self.backend, self.backend_config
         )
+        width = self._ir.width or 0
+        if self._ir.batch_size is not None:
+            return [
+                backend_api.counts_to_qumat_order(self.backend_module, sample, width)
+                for sample in raw
+            ]
+        return backend_api.counts_to_qumat_order(self.backend_module, raw, width)
 
     def bind_parameters(self, parameter_values: Mapping[str, float]) -> None:
         """Bind numerical values to circuit parameters.
@@ -376,7 +739,11 @@ class QuMat:
         representing the full quantum state of all qubits. For parameterized
         circuits, call bind_parameters() first to set parameter values.
 
-        :returns: The final state vector as a numpy array.
+        :returns: The final state vector as a ``complex128`` NumPy array, in
+            the same bit order on every backend: the amplitude at index ``i``
+            belongs to the basis state whose qubit ``q`` is bit ``q`` of
+            ``i`` (qubit 0 is the least-significant bit).  After
+            ``load_data()`` with a batch, a 2-D array with one row per sample.
         :rtype: numpy.ndarray
         :raises RuntimeError: If the circuit has not been initialized.
         :raises ValueError: If parameterized circuit has unbound parameters.
@@ -401,9 +768,15 @@ class QuMat:
             )
 
         self.backend_config["parameter_values"] = bound_parameters
-        return self.backend_module.get_final_state_vector(
-            self.circuit, self.backend, self.backend_config
+        raw = self.backend_module.get_final_state_vector(
+            self.to_native(), self.backend, self.backend_config
         )
+        width = self._ir.width or 0
+        if self._ir.batch_size is not None:
+            import numpy as np
+
+            return np.asarray(raw, dtype=np.complex128).reshape(self._ir.batch_size, -1)
+        return backend_api.state_to_qumat_order(self.backend_module, raw, width)
 
     def draw_circuit(self) -> Any:
         """Visualize the quantum circuit.
@@ -416,7 +789,7 @@ class QuMat:
         :raises RuntimeError: If the circuit has not been initialized.
         """
         self._ensure_circuit_initialized()
-        return self.backend_module.draw_circuit(self.circuit)
+        return self.backend_module.draw_circuit(self.to_native())
 
     def draw(self) -> Any:
         """Alias for draw_circuit() for convenience.
@@ -447,7 +820,7 @@ class QuMat:
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
         self._handle_parameter(angle)
-        self.backend_module.apply_rx_gate(self.circuit, qubit_index, angle)
+        self._ir.append("rx", qubit_index, angle)
 
     def apply_ry_gate(self, qubit_index: int, angle: float | str) -> None:
         """Apply a rotation around the Y-axis to the specified qubit.
@@ -466,7 +839,7 @@ class QuMat:
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
         self._handle_parameter(angle)
-        self.backend_module.apply_ry_gate(self.circuit, qubit_index, angle)
+        self._ir.append("ry", qubit_index, angle)
 
     def apply_rz_gate(self, qubit_index: int, angle: float | str) -> None:
         """Apply a rotation around the Z-axis to the specified qubit.
@@ -485,7 +858,7 @@ class QuMat:
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
         self._handle_parameter(angle)
-        self.backend_module.apply_rz_gate(self.circuit, qubit_index, angle)
+        self._ir.append("rz", qubit_index, angle)
 
     def _handle_parameter(self, param_name: float | str) -> None:
         """Register parameter names when parameterized gates are applied.
@@ -524,7 +897,7 @@ class QuMat:
         """
         self._ensure_circuit_initialized()
         self._validate_qubit_index(qubit_index)
-        self.backend_module.apply_u_gate(self.circuit, qubit_index, theta, phi, lambd)
+        self._ir.append("u", qubit_index, theta, phi, lambd)
 
     def swap_test(self, ancilla_qubit: int, qubit1: int, qubit2: int) -> None:
         """Implement the swap test circuit for measuring overlap between two quantum states.
@@ -594,17 +967,20 @@ class QuMat:
     def calculate_prob_zero(self, results: Any, ancilla_qubit: int) -> float:
         """Calculate the probability of measuring the ancilla qubit in |0⟩ state.
 
-        Delegates to the backend-specific implementation. Different backends
-        may use different qubit ordering conventions (little-endian vs big-endian).
-
-        :param results: Measurement results from ``execute_circuit()``. Format
-            depends on the backend.
-        :type results: dict | list[dict]
+        :param results: Measurement counts from ``execute_circuit()``.
+        :type results: dict[str, int]
         :param ancilla_qubit: Index of the ancilla qubit.
         :type ancilla_qubit: int
         :returns: Probability of measuring the ancilla qubit in |0⟩ state.
         :rtype: float
         """
-        return self.backend_module.calculate_prob_zero(
-            results, ancilla_qubit, self.num_qubits
+        total_shots = sum(results.values())
+        if total_shots == 0:
+            return 0.0
+        # Qubit q is the (q + 1)-th character from the right.
+        zero_shots = sum(
+            shots
+            for bits, shots in results.items()
+            if len(bits) > ancilla_qubit and bits[-(ancilla_qubit + 1)] == "0"
         )
+        return zero_shots / total_shots

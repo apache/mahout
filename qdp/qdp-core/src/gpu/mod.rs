@@ -30,6 +30,8 @@ pub mod pipeline;
 #[cfg(target_os = "linux")]
 pub mod pool_metrics;
 #[cfg(target_os = "linux")]
+pub mod simulator;
+#[cfg(target_os = "linux")]
 pub(crate) mod validation;
 
 #[cfg(target_os = "linux")]
@@ -48,6 +50,8 @@ pub use metrics::{
     trace_distance_f32, trace_distance_f64,
 };
 pub use pipeline::run_dual_stream_pipeline;
+#[cfg(target_os = "linux")]
+pub use simulator::StateVectorSimulator;
 
 #[cfg(target_os = "linux")]
 pub use overlap_tracker::OverlapTracker;

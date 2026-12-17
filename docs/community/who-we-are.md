@@ -50,7 +50,7 @@ Suneel Marthi           | smarthi@...       | No  | (Emeritus PMC) @suneelmarthi
 Ted Dunning             | tdunning@...      | Yes | @tdunning
 Tom Pierce              | tcp@...           | No  |
 Tommy Naugle            | tommy@...         | No  | @tdnaugle
-Trevor Grant            | rawkintrevo@...   | Yes | (Emeritus PMC) @rawkintrevo
+Trevor Grant            | rawkintrevo@...   | Yes | @rawkintrevo
 Yu-Chen Lai             | yclai@...         | No  | @0lai0
 
 <a name="WhoWeAre-EmeritusCommitters"></a>

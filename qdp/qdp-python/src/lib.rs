@@ -19,6 +19,8 @@ mod dlpack;
 mod engine;
 mod loader;
 mod pytorch;
+#[cfg(target_os = "linux")]
+mod simulator;
 mod tensor;
 
 use engine::QdpEngine;
@@ -28,6 +30,8 @@ use tensor::QuantumTensor;
 
 #[cfg(target_os = "linux")]
 use loader::PyQuantumLoader;
+#[cfg(target_os = "linux")]
+use simulator::StateVectorSimulator;
 
 #[cfg(target_os = "linux")]
 #[pyfunction]
@@ -93,6 +97,8 @@ fn _qdp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cuda_available, m)?)?;
     #[cfg(target_os = "linux")]
     m.add_class::<PyQuantumLoader>()?;
+    #[cfg(target_os = "linux")]
+    m.add_class::<StateVectorSimulator>()?;
     #[cfg(target_os = "linux")]
     m.add_function(wrap_pyfunction!(run_throughput_pipeline_py, m)?)?;
     Ok(())

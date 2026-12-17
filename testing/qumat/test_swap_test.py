@@ -17,7 +17,7 @@
 
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config
 
@@ -54,7 +54,7 @@ class TestSwapTest:
     def test_identical_zero_states(self, backend_name):
         """Test swap test with two identical |0> states."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         # Create circuit with 3 qubits: ancilla, state1, state2
         qumat.create_empty_circuit(num_qubits=3)
@@ -74,7 +74,7 @@ class TestSwapTest:
     def test_orthogonal_states(self, backend_name):
         """Test swap test with orthogonal states |0> and |1>."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         # Create circuit with 3 qubits
         qumat.create_empty_circuit(num_qubits=3)
@@ -101,7 +101,7 @@ class TestSwapTest:
         The key is that identical states give deterministic results (close to 0 or 1).
         """
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         # Create circuit with 3 qubits
         qumat.create_empty_circuit(num_qubits=3)
@@ -125,7 +125,7 @@ class TestSwapTest:
     def test_cswap_gate_exists(self, backend_name):
         """Test that the CSWAP gate is properly implemented."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         # Create a simple circuit
         qumat.create_empty_circuit(num_qubits=3)
@@ -171,7 +171,7 @@ class TestSwapTestConsistency:
 
         for backend_name in TESTING_BACKENDS:
             backend_config = get_backend_config(backend_name)
-            qumat = QuMat(backend_config)
+            qumat = Circuit(backend_config)
 
             # Create circuit with identical |0> states
             qumat.create_empty_circuit(num_qubits=3)

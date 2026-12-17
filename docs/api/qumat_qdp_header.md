@@ -9,13 +9,12 @@ toc_max_heading_level: 3
 
 # API Reference
 
-Use the [QDP Python guide](./python-api.md) for backend selection and
+Use the [QDP Python guide](./python-api.md) for device selection and
 complete workflows. Use this generated reference for signatures, parameters,
 return values, and exceptions.
 
 ## Key entry points
 
-- [QdpEngine](#qdpengine) — encode data with an explicitly selected backend
+- [Encoder](#encoder) — encode data on an explicitly selected GPU device
 - [QuantumDataLoader](#quantumdataloader) — build iterable encoding pipelines
-- [QdpBenchmark](#qdpbenchmark) — measure throughput and latency
-- [QdpTensor](#qdptensor) — exchange encoded results through DLPack
+- [QuantumTensor](#quantumtensor) — exchange encoded results through DLPack

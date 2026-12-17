@@ -16,11 +16,11 @@ The Quantum Fourier Transform (QFT) is a quantum analogue of the classical Fouri
 Below is an example of how to implement the QFT using `qumat`. This example assumes a 3-qubit system.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Apply the Quantum Fourier Transform
@@ -47,11 +47,11 @@ Quantum Phase Estimation (QPE) is a quantum algorithm used to estimate the phase
 Below is an example of how to implement QPE using `qumat`. This example assumes a 3-qubit system and a simple unitary operator.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Apply the Quantum Phase Estimation
@@ -80,11 +80,11 @@ Quantum Annealing is a quantum computing technique used to solve optimization pr
 Below is an example of how to implement a simple quantum annealing process using `qumat`. This example assumes a 2-qubit system and a simple objective function.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply the Quantum Annealing process

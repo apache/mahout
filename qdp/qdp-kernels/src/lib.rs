@@ -56,7 +56,9 @@ unsafe impl cudarc::driver::ValidAsZeroBits for CuComplex {}
 #[cfg(all(target_os = "linux", not(qdp_no_cuda)))]
 unsafe extern "C" {
     /// Launch amplitude encoding kernel
-    /// Returns CUDA error code (0 = success)
+    /// Returns CUDA error code (0 = success). Writes exactly `state_len`
+    /// amplitudes from `state_d`; returns `cudaErrorInvalidValue` when
+    /// `inv_norm` is not positive and finite or `input_len > state_len`.
     ///
     /// # Safety
     /// Requires valid GPU pointers, must sync before freeing
@@ -70,7 +72,9 @@ unsafe extern "C" {
     ) -> i32;
 
     /// Launch amplitude encoding kernel (float32 input/output)
-    /// Returns CUDA error code (0 = success)
+    /// Returns CUDA error code (0 = success). Same contract as
+    /// `launch_amplitude_encode`: writes exactly `state_len` amplitudes and
+    /// rejects `input_len > state_len`.
     ///
     /// # Safety
     /// Requires valid GPU pointers, must sync before freeing
@@ -721,6 +725,145 @@ pub extern "C" fn launch_phase_encode_batch(
     _state_len: usize,
     _num_qubits: u32,
     _stream: *mut c_void,
+) -> i32 {
+    999
+}
+
+// ---------------------------------------------------------------------------
+// State-vector simulation kernels (src/simulate.cu)
+// ---------------------------------------------------------------------------
+
+#[cfg(all(target_os = "linux", not(qdp_no_cuda)))]
+unsafe extern "C" {
+    /// Apply a (controlled) single-qubit gate to a complex128 state.
+    /// `matrix` is a HOST pointer to 8 doubles: (re, im) of m00, m01, m10, m11.
+    /// Returns CUDA error code (0 = success).
+    ///
+    /// # Safety
+    /// `state_d` must point to `state_len` `CuDoubleComplex` values on the
+    /// device; `matrix` must point to 8 readable doubles on the host.
+    pub fn launch_sim_apply_gate(
+        state_d: *mut c_void,
+        state_len: usize,
+        target: u32,
+        control_mask: usize,
+        matrix: *const f64,
+        stream: *mut c_void,
+    ) -> i32;
+
+    /// Apply a (controlled) SWAP to a complex128 state.
+    /// Returns CUDA error code (0 = success).
+    ///
+    /// # Safety
+    /// `state_d` must point to `state_len` `CuDoubleComplex` values on the device.
+    pub fn launch_sim_apply_swap(
+        state_d: *mut c_void,
+        state_len: usize,
+        qubit1: u32,
+        qubit2: u32,
+        control_mask: usize,
+        stream: *mut c_void,
+    ) -> i32;
+
+    /// Copy a device state into a complex128 buffer, widening complex64 when
+    /// `src_is_c64` is non-zero. Returns CUDA error code (0 = success).
+    ///
+    /// # Safety
+    /// `src_d` and `dst_d` must point to `state_len` complex values of the
+    /// stated precision on the device.
+    pub fn launch_sim_load_state(
+        src_d: *const c_void,
+        dst_d: *mut c_void,
+        state_len: usize,
+        src_is_c64: i32,
+        stream: *mut c_void,
+    ) -> i32;
+
+    /// Compute the squared norm of a complex128 state into a HOST double.
+    /// Runs synchronously. Returns CUDA error code (0 = success).
+    ///
+    /// # Safety
+    /// `state_d` must point to `state_len` `CuDoubleComplex` values on the
+    /// device; `norm_sq_out` must be a writable host pointer.
+    pub fn launch_sim_norm_sq(
+        state_d: *const c_void,
+        state_len: usize,
+        norm_sq_out: *mut f64,
+    ) -> i32;
+
+    /// Sample `num_shots` basis indices from a complex128 state by inverse-CDF
+    /// sampling of uniform draws in [0, 1). Runs synchronously.
+    /// Returns CUDA error code (0 = success).
+    ///
+    /// # Safety
+    /// `state_d` must point to `state_len` `CuDoubleComplex` values, `draws_d`
+    /// to `num_shots` doubles, and `outcomes_d` to `num_shots` writable u64s,
+    /// all on the device.
+    pub fn launch_sim_sample(
+        state_d: *const c_void,
+        state_len: usize,
+        draws_d: *const f64,
+        num_shots: usize,
+        outcomes_d: *mut u64,
+    ) -> i32;
+}
+
+#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[unsafe(no_mangle)]
+pub extern "C" fn launch_sim_apply_gate(
+    _state_d: *mut c_void,
+    _state_len: usize,
+    _target: u32,
+    _control_mask: usize,
+    _matrix: *const f64,
+    _stream: *mut c_void,
+) -> i32 {
+    999
+}
+
+#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[unsafe(no_mangle)]
+pub extern "C" fn launch_sim_apply_swap(
+    _state_d: *mut c_void,
+    _state_len: usize,
+    _qubit1: u32,
+    _qubit2: u32,
+    _control_mask: usize,
+    _stream: *mut c_void,
+) -> i32 {
+    999
+}
+
+#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[unsafe(no_mangle)]
+pub extern "C" fn launch_sim_load_state(
+    _src_d: *const c_void,
+    _dst_d: *mut c_void,
+    _state_len: usize,
+    _src_is_c64: i32,
+    _stream: *mut c_void,
+) -> i32 {
+    999
+}
+
+#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[unsafe(no_mangle)]
+pub extern "C" fn launch_sim_norm_sq(
+    _state_d: *const c_void,
+    _state_len: usize,
+    _norm_sq_out: *mut f64,
+) -> i32 {
+    999
+}
+
+#[cfg(any(not(target_os = "linux"), qdp_no_cuda))]
+#[unsafe(no_mangle)]
+pub extern "C" fn launch_sim_sample(
+    _state_d: *const c_void,
+    _state_len: usize,
+    _draws_d: *const f64,
+    _num_shots: usize,
+    _outcomes_d: *mut u64,
 ) -> i32 {
     999
 }
