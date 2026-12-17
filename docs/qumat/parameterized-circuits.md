@@ -30,14 +30,14 @@ $$R_x(\theta) = \begin{pmatrix} \cos(\theta/2) & -i\sin(\theta/2) \\ -i\sin(\the
 $$R_x(\pi/2)|0\rangle = \frac{1}{\sqrt{2}}(|0\rangle - i|1\rangle)$$
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 import numpy as np
 
 backend_config = {
     'backend_name': 'qiskit',
     'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}
 }
-qumat = QuMat(backend_config)
+qumat = Circuit(backend_config)
 qumat.create_empty_circuit(num_qubits=1)
 qumat.apply_rx_gate(0, angle=np.pi / 2)
 results = qumat.execute_circuit()
@@ -91,14 +91,14 @@ qumat.apply_ry_gate(0, angle="theta")  # Parameter - can be optimized
 Use string names instead of numbers to create parameters:
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 import numpy as np
 
 backend_config = {
     'backend_name': 'qiskit',
     'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}
 }
-qumat = QuMat(backend_config)
+qumat = Circuit(backend_config)
 
 # Step 1: Create circuit with parameterized gates
 qumat.create_empty_circuit(num_qubits=2)
@@ -157,14 +157,14 @@ The power of parameterized circuits: optimize parameters to minimize a cost func
 Example:
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 import numpy as np
 
 backend_config = {
     'backend_name': 'qiskit',
     'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}
 }
-qumat = QuMat(backend_config)
+qumat = Circuit(backend_config)
 
 # Create parameterized circuit once
 qumat.create_empty_circuit(num_qubits=2)

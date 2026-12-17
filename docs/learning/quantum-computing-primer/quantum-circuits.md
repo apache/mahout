@@ -16,11 +16,11 @@ A quantum circuit is a sequence of quantum gates applied to qubits. The `qumat` 
 To create a quantum circuit with two qubits, we first initialize the circuit and then apply gates to the qubits.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 2 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply a Hadamard gate to the first qubit
@@ -41,11 +41,11 @@ In this example, we create a quantum circuit with two qubits. We apply a Hadamar
 A Bell state is a specific type of entangled quantum state. Let's create a Bell state using `qumat`.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 2 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply a Hadamard gate to the first qubit
@@ -70,11 +70,11 @@ Visualizing quantum circuits is an essential part of understanding and debugging
 To visualize a quantum circuit, you can use the `draw` method provided by `qumat`.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 2 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply a Hadamard gate to the first qubit
@@ -96,11 +96,11 @@ Quantum circuits can be made more complex by combining multiple gates. Let's cre
 ### Example: Creating a Complex Quantum Circuit
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 3 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Apply a Hadamard gate to the first qubit

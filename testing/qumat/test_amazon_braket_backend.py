@@ -16,6 +16,7 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 from braket.circuits import FreeParameter
 
 from qumat.amazon_braket_backend import (
@@ -29,6 +30,7 @@ from qumat.amazon_braket_backend import (
     apply_rx_gate,
     apply_ry_gate,
     apply_rz_gate,
+    apply_s_gate,
     apply_swap_gate,
     apply_t_gate,
     apply_toffoli_gate,
@@ -57,10 +59,29 @@ def test_initialize_backend_default():
         mock_device.assert_called_once()
 
 
-def test_initialize_backend_invalid_type():
+@pytest.mark.parametrize("simulator_type", ["invalid", "sv1", "LOCAL", None])
+def test_initialize_backend_invalid_type_raises(simulator_type):
+    """An unsupported simulator_type raises before any device or AWS session is made."""
+    with (
+        patch("qumat.amazon_braket_backend.boto3.Session") as mock_boto,
+        patch("qumat.amazon_braket_backend.AwsDevice") as mock_device,
+        patch("qumat.amazon_braket_backend.LocalSimulator") as mock_local,
+    ):
+        config = {
+            "backend_options": {"simulator_type": simulator_type, "region": "eu-west-2"}
+        }
+        with pytest.raises(ValueError, match="'default'.*'local'") as excinfo:
+            initialize_backend(config)
+
+    assert repr(simulator_type) in str(excinfo.value)
+    mock_boto.assert_not_called()
+    mock_device.assert_not_called()
+    mock_local.assert_not_called()
+
+
+def test_initialize_backend_missing_type_uses_default():
     with patch("qumat.amazon_braket_backend.AwsDevice") as mock_device:
-        config = {"backend_options": {"simulator_type": "invalid"}}
-        initialize_backend(config)
+        initialize_backend({"backend_options": {}})
         mock_device.assert_called_once()
 
 
@@ -119,6 +140,7 @@ def test_basic_gate_wrappers():
     apply_pauli_y_gate(circuit, 1)
     apply_pauli_z_gate(circuit, 2)
     apply_t_gate(circuit, 0)
+    apply_s_gate(circuit, 1)
 
     circuit.x.assert_called()
     circuit.h.assert_called()
@@ -129,6 +151,7 @@ def test_basic_gate_wrappers():
     circuit.y.assert_called()
     circuit.z.assert_called()
     circuit.t.assert_called()
+    circuit.s.assert_called()
 
 
 # RX / RY / RZ

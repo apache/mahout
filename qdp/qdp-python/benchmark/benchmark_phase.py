@@ -31,7 +31,8 @@ from __future__ import annotations
 import argparse
 
 import torch
-from qumat_qdp import QdpEngine
+
+from qumat.qdp import Encoder
 
 
 def benchmark_phase(
@@ -45,7 +46,7 @@ def benchmark_phase(
         dtype=torch.float64,
         device="cuda",
     )
-    engine = QdpEngine(0)
+    engine = Encoder(device_id=0)
 
     for _ in range(3):
         qtensor = engine.encode(phases, num_qubits, "phase")

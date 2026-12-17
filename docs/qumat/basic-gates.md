@@ -20,6 +20,13 @@ This gate is crucial in quantum algorithms like Grover's and quantum teleportati
 ## CNOT Gate (Controlled-X Gate)
 The CNOT gate, or controlled-X gate, is an entangling gate that acts on two qubits: a control qubit and a target qubit. If the control qubit is in the $|1\rangle$ state, it applies the X-gate to the target qubit; otherwise, it does nothing. It creates entanglement between the two qubits and is essential in building quantum circuits for various applications.
 
+## CZ Gate (Controlled-Z Gate)
+The controlled-Z gate acts on two qubits and applies a phase of $-1$ only when both qubits are in the $|1\rangle$ state. It leaves the other computational basis states unchanged:
+
+$$CZ|00\rangle = |00\rangle,\quad CZ|01\rangle = |01\rangle,\quad CZ|10\rangle = |10\rangle,\quad CZ|11\rangle = -|11\rangle$$
+
+In QuMat, apply it with `qumat.apply_cz_gate(qubit_index1, qubit_index2)`. The gate is symmetric, so the two indices may be supplied in either order.
+
 ## Toffoli Gate (Controlled-Controlled-X Gate)
 The Toffoli gate is a three-qubit gate that acts as a controlled-controlled-X gate. It applies the X-gate to the target qubit only if both control qubits are in the $|1\rangle$ state. It is used in quantum computing for implementing reversible classical logic operations.
 
@@ -41,6 +48,13 @@ The Pauli Z gate introduces a phase flip without changing the qubit's state. It 
 - $$Z|1\rangle = -|1\rangle$$
 
 It's used for measuring the phase of a qubit.
+
+## S-Gate ($\sqrt{Z}$ Gate)
+
+The S-Gate applies a **π/2 phase shift** to the qubit. It is the square root of the Pauli Z gate ($S^2 = Z$) and a member of the Clifford group. Applying the T-Gate twice is equivalent to applying the S-Gate ($T^2 = S$). Mathematically:
+
+- $S|0\rangle = |0\rangle$
+- $S|1\rangle = i|1\rangle$
 
 ## T-Gate (π/8 Gate)
 The T-Gate applies a **π/4 phase shift** to the qubit. It is essential for quantum computing because it, along with the Hadamard and CNOT gates, allows for **universal quantum computation**. Mathematically:
@@ -113,6 +127,7 @@ This gate is particularly useful in parameterized quantum circuits and variation
 - **Acknowledged support for Cirq & Braket** (New Addition)
 - **Removed Pauli X Gate** (Merged into NOT Gate)
 - **Added T-Gate** (New Addition)
+- **Added S-Gate** (New Addition)
 - **Added CSWAP Gate** (New Addition)
 - **Added U Gate** (New Addition)
 - **Fixed typos**

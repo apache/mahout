@@ -16,7 +16,7 @@ cd qdp/qdp-python
 
 ```bash
 uv sync --group benchmark        # install PennyLane, torch, scikit-learn, etc.
-uv run maturin develop           # build QDP Python extension (qumat_qdp)
+uv run maturin develop           # build QDP Python extension (qumat.qdp)
 ```
 
 Install the GPU runtime for your platform first. CUDA users need a CUDA-compatible

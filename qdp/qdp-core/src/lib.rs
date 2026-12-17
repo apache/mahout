@@ -18,6 +18,7 @@
 // The compiler can't statically determine which path is taken.
 #![allow(unused_unsafe)]
 
+pub mod circuit;
 pub mod dlpack;
 #[cfg(target_os = "linux")]
 mod encoding;
@@ -109,6 +110,43 @@ fn validate_cuda_input_ptr(device: &CudaDevice, ptr: *const c_void) -> Result<()
     Ok(())
 }
 
+/// Return the process-wide handle for CUDA device `device_id`, opening it on
+/// first use.
+///
+/// Every engine and simulator on the same GPU shares one handle, so encoding,
+/// loading, and simulation all run through a single device object instead of
+/// each opening their own. A failed open is not remembered; the next call
+/// tries again.
+///
+/// Callers must have checked `cuda_runtime_available()` first: cudarc panics,
+/// rather than returning an error, when the driver library is missing.
+pub(crate) fn shared_cuda_device(device_id: usize) -> Result<Arc<CudaDevice>> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    static DEVICES: OnceLock<Mutex<HashMap<usize, Arc<CudaDevice>>>> = OnceLock::new();
+
+    // A panic while the lock was held cannot leave the map half-updated (the
+    // only write is a single insert), so a poisoned lock is still usable.
+    let mut devices = DEVICES
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    if let Some(device) = devices.get(&device_id) {
+        return Ok(Arc::clone(device));
+    }
+    // CudaDevice::new already returns Arc<CudaDevice>.
+    let device = CudaDevice::new(device_id).map_err(|e| {
+        MahoutError::Cuda(format!(
+            "Failed to initialize CUDA device {}: {:?}",
+            device_id, e
+        ))
+    })?;
+    devices.insert(device_id, Arc::clone(&device));
+    Ok(device)
+}
+
 /// Main entry point for Mahout QDP
 ///
 /// Manages GPU context and dispatches encoding tasks.
@@ -129,17 +167,23 @@ impl QdpEngine {
     }
 
     /// Initialize engine with explicit precision.
+    ///
+    /// Returns [`MahoutError::Cuda`] when no usable CUDA device is present
+    /// (no NVIDIA driver, no GPU, or a build linked against the CUDA stubs).
+    /// That check runs *before* cudarc is touched: cudarc loads the driver
+    /// library lazily and panics if it is missing, which in a `panic = "abort"`
+    /// build (the Python extension) kills the host process instead of
+    /// returning an error.
     pub fn new_with_precision(device_id: usize, precision: Precision) -> Result<Self> {
-        let device = CudaDevice::new(device_id).map_err(|e| {
-            MahoutError::Cuda(format!(
-                "Failed to initialize CUDA device {}: {:?}",
-                device_id, e
-            ))
-        })?;
-        Ok(Self {
-            device, // CudaDevice::new already returns Arc<CudaDevice> in cudarc 0.11
-            precision,
-        })
+        if !cuda_runtime_available() {
+            return Err(MahoutError::Cuda(format!(
+                "no usable CUDA device for device_id={} (no NVIDIA driver or \
+                 GPU detected, or QDP was built without the CUDA toolkit)",
+                device_id
+            )));
+        }
+        let device = shared_cuda_device(device_id)?;
+        Ok(Self { device, precision })
     }
 
     /// Encode classical data into quantum state
@@ -173,6 +217,67 @@ impl QdpEngine {
             state_vector.to_dlpack()
         };
         Ok(dlpack_ptr)
+    }
+
+    /// Create a circuit simulator on this engine's device, in |0...0>.
+    ///
+    /// The simulator shares the engine's device handle, so encoding and
+    /// simulation run in one GPU context.
+    #[cfg(target_os = "linux")]
+    pub fn simulator(&self, num_qubits: usize) -> Result<crate::gpu::StateVectorSimulator> {
+        crate::gpu::StateVectorSimulator::with_device(self.device.clone(), num_qubits)
+    }
+
+    /// Encode `data` straight into a circuit simulator.
+    ///
+    /// The encoder's output buffer becomes the simulator's state, so the
+    /// state is never copied between encoding and simulation.
+    #[cfg(target_os = "linux")]
+    pub fn encode_into_simulator(
+        &self,
+        data: &[f64],
+        num_qubits: usize,
+        encoding_method: &str,
+    ) -> Result<crate::gpu::StateVectorSimulator> {
+        crate::profile_scope!("Mahout::EncodeIntoSimulator");
+
+        let encoding = Encoding::from_str_ci(encoding_method)?;
+        let state_vector = encoding.encoder().encode(&self.device, data, num_qubits)?;
+        crate::gpu::StateVectorSimulator::from_state(self.device.clone(), state_vector)
+    }
+
+    /// Batch-encode `num_samples` samples straight into one circuit simulator.
+    ///
+    /// The simulator holds one state per sample, and every gate applied to it
+    /// acts on all of them in a single kernel launch.
+    #[cfg(target_os = "linux")]
+    pub fn encode_batch_into_simulator(
+        &self,
+        batch_data: &[f64],
+        num_samples: usize,
+        sample_size: usize,
+        num_qubits: usize,
+        encoding_method: &str,
+    ) -> Result<crate::gpu::StateVectorSimulator> {
+        crate::profile_scope!("Mahout::EncodeBatchIntoSimulator");
+
+        let encoding = Encoding::from_str_ci(encoding_method)?;
+        let state_vector = encoding.encoder().encode_batch(
+            &self.device,
+            batch_data,
+            num_samples,
+            sample_size,
+            num_qubits,
+        )?;
+        crate::gpu::StateVectorSimulator::from_state(self.device.clone(), state_vector)
+    }
+
+    /// Whether `self` and `other` run through the same device handle.
+    ///
+    /// Engines on the same GPU always do; this exists so callers and tests
+    /// can confirm it.
+    pub fn shares_device_with(&self, other: &QdpEngine) -> bool {
+        Arc::ptr_eq(&self.device, &other.device)
     }
 
     /// Get CUDA device reference for advanced operations

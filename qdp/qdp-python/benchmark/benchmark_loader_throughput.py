@@ -21,7 +21,7 @@ Throughput benchmark using QuantumDataLoader (for qt in loader).
 Compares iterator-based throughput with run_throughput_pipeline_py.
 Expectation: loader version slightly slower due to Python boundary per batch.
 
-Run from qdp-python directory (qumat_qdp must be importable, e.g. via uv):
+Run from qdp-python directory (qumat.qdp must be importable, e.g. via uv):
   uv run python benchmark/benchmark_loader_throughput.py --qubits 16 --batches 200 --batch-size 64
 """
 
@@ -30,7 +30,9 @@ from __future__ import annotations
 import argparse
 import time
 
-from qumat_qdp import QdpBenchmark, QuantumDataLoader
+from api import QdpBenchmark
+
+from qumat.qdp import QuantumDataLoader
 
 
 def run_loader_throughput(

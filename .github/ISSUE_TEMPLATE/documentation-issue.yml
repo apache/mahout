@@ -1,0 +1,76 @@
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: "Documentation issue"
+description: "Report something wrong, unclear, or missing in the Mahout docs or website"
+title: "[Docs] "
+labels: ["docs", "need-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping us improve the Apache Mahout documentation!
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Documentation area
+      description: Where is the problem? Pick everything that applies.
+      multiple: true
+      options:
+        - "Website (mahout.apache.org)"
+        - "Qumat docs / API reference"
+        - "QDP docs / API reference"
+        - "Examples / notebooks"
+        - "README, CONTRIBUTING, or other in-repo docs"
+        - "Other"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: >-
+        Tell us what is wrong, unclear, or missing, and what you would like to see instead.
+        For example, "I would like to see an example of running the same circuit on Qiskit and Braket."
+    validations:
+      required: true
+
+  - type: textarea
+    id: link
+    attributes:
+      label: Link or file path
+      description: >-
+        If the problem is in an existing page, add a link to the page or the path of the source
+        file, for example https://mahout.apache.org/... or `website/docs/...`.
+    validations:
+      required: false
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix
+      description: Optional. If you already know what the correct content should be, write it here.
+
+  - type: checkboxes
+    id: willing-to-pr
+    attributes:
+      label: Are you willing to submit a PR?
+      description: >-
+        Documentation fixes are a great first contribution. See
+        [CONTRIBUTING.md](https://github.com/apache/mahout/blob/main/CONTRIBUTING.md).
+      options:
+        - label: Yes, I am willing to submit a PR!

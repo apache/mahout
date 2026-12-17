@@ -123,7 +123,13 @@ Update version numbers and build the artifacts locally.
 **Update Versions to RC:**
 Ensure the version includes the `rc` suffix (e.g., `0.5.0rc1`):
 -   `pyproject.toml` — set `version = "0.5.0rc1"`
--   `qdp/Cargo.toml` — set `version = "0.1.0-rc1"`
+-   `qdp/Cargo.toml` — set `version = "0.5.0-rc1"`
+-   `pyproject.toml` — update the `qdp` extra pin to `qumat-qdp==0.5.0rc1`
+
+`qumat` and `qumat-qdp` are released together under the same version: the
+`qumat-qdp` wheel ships only the compiled `_qdp` extension, and the Python
+code that calls it lives in `qumat.qdp`. The `qdp` extra pins the exact
+matching version, so all three places above must agree.
 
 **Build:**
 ```bash

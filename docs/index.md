@@ -10,7 +10,7 @@ sidebar_label: Mahout Documentation
 Apache Mahout is an Apache Software Foundation project for quantum computing in Python. It ships two components:
 
 - **Qumat** is a high-level library for building quantum circuits with standard gates and running them on Qiskit, Cirq, or Amazon Braket through one unified API. Write once, execute anywhere.
-- **QDP (Quantum Data Plane)** is a GPU-accelerated engine for encoding classical data into quantum states, with zero-copy tensor transfer to and from PyTorch, NumPy, and TensorFlow via DLPack.
+- **QDP** is Mahout's own GPU-native engine. It encodes classical data into quantum states with zero-copy tensor transfer to and from PyTorch, NumPy, and TensorFlow via DLPack.
 
 New here? Start with [Getting Started](./qumat/getting-started), which covers installation and your first circuit.
 
@@ -28,8 +28,8 @@ New here? Start with [Getting Started](./qumat/getting-started), which covers in
 - [Overview](./qdp) - What QDP is and how it fits with Qumat
 - [Getting Started with QDP](./qdp/getting-started) - Installation, GPU requirements, and a first encoding
 - [Core Concepts](./qdp/concepts) - Encoding methods, tensors, and the execution model
-- [API Reference](./qdp/api) - Generated reference for the `qumat_qdp` package
-- [Python API](./qdp/python-api) - The user-facing Python facade, loaders, and backend selection
+- [API Reference](./qdp/api) - Generated reference for the `qumat.qdp` package
+- [Python API](./qdp/python-api) - The user-facing Python facade, loaders, and device selection
 - [Examples](./qdp/examples) - End-to-end encoding examples
 - Internals: [Readers](./qdp/readers), [Observability](./qdp/observability), [Testing](./qdp/testing)
 

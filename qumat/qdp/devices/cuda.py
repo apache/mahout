@@ -14,29 +14,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""CUDA backend adapter backed by the native ``_qdp`` extension."""
+"""CUDA device adapter backed by the native ``_qdp`` extension."""
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import Any
 
+from qumat.qdp._native import get_qdp
 
-def _load_qdp_module() -> Any | None:
-    try:
-        return import_module("_qdp")
-    except ImportError:
-        return None
-
-
-_qdp_mod = _load_qdp_module()
+_INSTALL_MSG = (
+    "The QDP CUDA engine (_qdp native extension) is not installed. "
+    'Install it with: pip install "qumat[qdp]" (Python 3.10-3.12), '
+    "or build it from source with: cd qdp/qdp-python && maturin develop --release."
+)
 
 
-class _MissingCudaBackendEngine:
+class _MissingCudaDeviceEngine:
     def __init__(self, device_id: int = 0, precision: str = "float32") -> None:
-        raise RuntimeError(
-            "_qdp.QdpEngine is unavailable. Build the extension with: maturin develop"
-        )
+        raise RuntimeError(_INSTALL_MSG)
 
 
-CudaBackendEngine = getattr(_qdp_mod, "QdpEngine", _MissingCudaBackendEngine)
+_qdp_mod = get_qdp()
+
+CudaDeviceEngine: type[Any] = getattr(_qdp_mod, "QdpEngine", _MissingCudaDeviceEngine)
+
+__all__ = ["CudaDeviceEngine"]

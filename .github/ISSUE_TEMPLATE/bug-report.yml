@@ -1,0 +1,137 @@
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: "Bug report"
+description: "Report a problem with Qumat, QDP, or another part of Apache Mahout"
+title: "[Bug] "
+labels: ["bug", "need-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting the problem!
+
+        Please make sure what you are reporting is a bug with reproducible steps. To ask a question
+        or share an idea, use [GitHub Discussions](https://github.com/apache/mahout/discussions) instead.
+
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Search before asking
+      description: >-
+        Please search the [existing issues](https://github.com/apache/mahout/issues) first to see
+        whether the same problem was already reported.
+      options:
+        - label: I searched the existing issues and found nothing similar.
+          required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Mahout component
+      description: Which part of Mahout is affected? Pick everything that applies.
+      multiple: true
+      options:
+        - "Qumat (quantum circuit library)"
+        - "QDP (Quantum Data Plane, Rust/CUDA)"
+        - "Examples / notebooks"
+        - "Documentation / website"
+        - "CI / build / packaging"
+        - "Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions / environment
+      description: >-
+        Which versions are you running? Use a release version, `main` at a commit SHA, or the
+        output of `pip show qumat`. For QDP problems, include the GPU, driver, and CUDA version.
+      value: |
+        - Mahout / Qumat version:
+        - QDP version (if applicable):
+        - Python version:
+        - OS:
+        - Quantum backend (Qiskit / Cirq / Braket / other) and its version:
+        - GPU, NVIDIA driver, CUDA version (QDP only):
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened + what you expected to happen
+      description: "Describe 1. the bug, 2. the expected behaviour, 3. useful details such as logs."
+      placeholder: >-
+        Explain the context in which the problem occurred, what happened, and why you think the
+        behaviour is wrong. Copy and paste the exact error message or stack trace.
+
+        **NOTE**: please paste text instead of screenshots so the issue can be searched later.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction script
+      description: >-
+        Provide a minimal script that reproduces the issue. A narrow reproduction with no external
+        data or services helps us triage and fix the problem much faster.
+      placeholder: >-
+        A short snippet (ideally under 50 lines) that can be copy-pasted to reproduce the issue,
+        with no external dependencies beyond Mahout itself. Use fake or generated data.
+
+        If the issue cannot be reproduced from the snippet, it may stay in triage until the
+        reproduction is updated.
+      render: python
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Issue severity
+      description: How does this issue affect your use of Mahout?
+      multiple: false
+      options:
+        - "Low: it annoys or frustrates me."
+        - "Medium: it is a significant difficulty but I can work around it."
+        - "High: it blocks me from completing my task."
+    validations:
+      required: false
+
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else
+      description: Anything else we should know?
+      placeholder: >-
+        How often does this happen? (Once? Every time? Only under certain conditions?)
+        Any related issues, PRs, or discussions?
+
+  - type: checkboxes
+    id: willing-to-pr
+    attributes:
+      label: Are you willing to submit a PR?
+      description: >-
+        Not required at all, but we are happy to guide you through the contribution process.
+        See [CONTRIBUTING.md](https://github.com/apache/mahout/blob/main/CONTRIBUTING.md).
+      options:
+        - label: Yes, I am willing to submit a PR!
+
+  - type: markdown
+    attributes:
+      value: "Thanks for completing the form!"

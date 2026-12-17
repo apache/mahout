@@ -28,6 +28,8 @@ use qdp_core::{Dtype, Encoding, QdpEngine as CoreEngine};
 use crate::loader::{
     PyQuantumLoader, config_from_args, parse_dtype, parse_null_handling, path_from_py,
 };
+#[cfg(target_os = "linux")]
+use crate::simulator::StateVectorSimulator;
 
 /// PyO3 wrapper for QdpEngine
 ///
@@ -59,6 +61,94 @@ impl QdpEngine {
         let engine = CoreEngine::new_with_precision(device_id, precision)
             .map_err(|e| PyRuntimeError::new_err(format!("Failed to initialize: {}", e)))?;
         Ok(Self { engine })
+    }
+
+    /// Whether this engine and ``other`` run through the same GPU device handle.
+    ///
+    /// Engines created for the same ``device_id`` always share one handle.
+    fn shares_device_with(&self, other: PyRef<'_, QdpEngine>) -> bool {
+        self.engine.shares_device_with(&other.engine)
+    }
+
+    /// Create a circuit simulator on this engine's device, in |0...0>.
+    ///
+    /// Args:
+    ///     num_qubits: Number of qubits (1 to 30)
+    ///
+    /// Returns:
+    ///     StateVectorSimulator sharing this engine's GPU device
+    #[cfg(target_os = "linux")]
+    fn simulator(&self, num_qubits: usize) -> PyResult<StateVectorSimulator> {
+        self.engine
+            .simulator(num_qubits)
+            .map(StateVectorSimulator::from_core)
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    }
+
+    /// Encode one sample straight into a circuit simulator.
+    ///
+    /// The encoded state becomes the simulator's state without a copy, so
+    /// data goes from encoding to gates in the same GPU buffer.
+    ///
+    /// Args:
+    ///     data: 1D float64 NumPy array holding one sample
+    ///     num_qubits: Number of qubits for encoding
+    ///     encoding_method: Encoding strategy ("amplitude" default)
+    ///
+    /// Returns:
+    ///     StateVectorSimulator holding the encoded state
+    #[cfg(target_os = "linux")]
+    #[pyo3(signature = (data, num_qubits, encoding_method="amplitude"))]
+    fn encode_into_simulator(
+        &self,
+        data: PyReadonlyArray1<f64>,
+        num_qubits: usize,
+        encoding_method: &str,
+    ) -> PyResult<StateVectorSimulator> {
+        let data_slice = data
+            .as_slice()
+            .map_err(|_| PyRuntimeError::new_err("NumPy array must be contiguous (C-order)"))?;
+        self.engine
+            .encode_into_simulator(data_slice, num_qubits, encoding_method)
+            .map(StateVectorSimulator::from_core)
+            .map_err(|e| PyRuntimeError::new_err(format!("Encoding failed: {}", e)))
+    }
+
+    /// Batch-encode samples straight into one circuit simulator.
+    ///
+    /// The simulator holds one state per row of ``data``; a circuit run on
+    /// it is applied to every state.
+    ///
+    /// Args:
+    ///     data: 2D float64 NumPy array, one sample per row
+    ///     num_qubits: Number of qubits for encoding
+    ///     encoding_method: Encoding strategy ("amplitude" default)
+    ///
+    /// Returns:
+    ///     StateVectorSimulator holding ``data.shape[0]`` encoded states
+    #[cfg(target_os = "linux")]
+    #[pyo3(signature = (data, num_qubits, encoding_method="amplitude"))]
+    fn encode_batch_into_simulator(
+        &self,
+        data: PyReadonlyArray2<f64>,
+        num_qubits: usize,
+        encoding_method: &str,
+    ) -> PyResult<StateVectorSimulator> {
+        let shape = data.shape();
+        let (num_samples, sample_size) = (shape[0], shape[1]);
+        let data_slice = data
+            .as_slice()
+            .map_err(|_| PyRuntimeError::new_err("NumPy array must be contiguous (C-order)"))?;
+        self.engine
+            .encode_batch_into_simulator(
+                data_slice,
+                num_samples,
+                sample_size,
+                num_qubits,
+                encoding_method,
+            )
+            .map(StateVectorSimulator::from_core)
+            .map_err(|e| PyRuntimeError::new_err(format!("Encoding failed: {}", e)))
     }
 
     /// Encode classical data into quantum state (auto-detects input type)
