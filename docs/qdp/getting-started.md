@@ -4,20 +4,20 @@ title: Getting Started with QDP
 
 # Getting Started with QDP
 
-QDP (Quantum Data Plane) is a GPU-accelerated library for encoding classical data into quantum states. It ships as part of the Apache Mahout `qumat` package and exposes a single `QdpEngine` facade with explicit backend selection for NVIDIA CUDA and AMD ROCm.
+QDP (Quantum Data Plane) is a GPU-accelerated library for encoding classical data into quantum states. It ships as part of the Apache Mahout `qumat` package and exposes a single `Encoder` facade with explicit device selection for NVIDIA CUDA and AMD ROCm.
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.10-3.12 (QDP is not yet available on Python 3.13)
 - One of:
   - NVIDIA GPU with a CUDA-compatible PyTorch build (verify with `python -c "import torch; print(torch.cuda.is_available())"`)
   - AMD GPU with a ROCm-compatible PyTorch build (verify with `python -c "import torch; print(torch.version.hip)"`) plus Triton with HIP support
 
-## Supported GPU Backends
+## Supported GPU Devices
 
-QDP currently supports the following GPU backends:
+QDP currently supports the following GPU devices:
 
-- NVIDIA CUDA backend
+- NVIDIA CUDA (`device="cuda"`)
   - CUDA builds target NVIDIA GPUs supported by the installed CUDA toolkit.
   - The current default CUDA architecture shortlist spans common NVIDIA
     generations from Turing through Blackwell: `sm_75`, `sm_80`, `sm_86`,
@@ -25,7 +25,7 @@ QDP currently supports the following GPU backends:
   - The final generated CUDA targets depend on the local `nvcc` supported
     architectures.
 
-- AMD ROCm backend
+- AMD ROCm (`device="amd"`)
   - ROCm builds target AMD GPUs supported by the installed ROCm stack and the
     Triton backend used by QDP.
   - The final supported devices depend on the local ROCm environment.
@@ -55,7 +55,7 @@ uv sync --active --project qdp/qdp-python --group benchmark
 You can confirm the AMD route is usable at runtime:
 
 ```python
-from qumat_qdp import is_triton_amd_available
+from qumat.qdp import is_triton_amd_available
 print(is_triton_amd_available())
 ```
 
@@ -63,10 +63,10 @@ print(is_triton_amd_available())
 
 ```python
 import torch
-from qumat.qdp import QdpEngine
+from qumat.qdp import Encoder
 
-# CUDA is the default backend.
-engine = QdpEngine(device_id=0)
+# CUDA is the default device.
+engine = Encoder(device_id=0)
 data = [0.5, 0.5, 0.5, 0.5]
 qtensor = engine.encode(data, num_qubits=2, encoding_method="amplitude")
 
@@ -76,10 +76,10 @@ qtensor = engine.encode(data, num_qubits=2, encoding_method="amplitude")
 tensor = torch.from_dlpack(qtensor)
 ```
 
-To run on AMD ROCm, pass `backend="amd"`:
+To run on AMD ROCm, pass `device="amd"`:
 
 ```python
-engine = QdpEngine(device_id=0, backend="amd")
+engine = Encoder(device_id=0, device="amd")
 qtensor = engine.encode(data, num_qubits=2, encoding_method="amplitude")
 tensor = torch.from_dlpack(qtensor)
 ```
@@ -94,7 +94,7 @@ tensor = torch.from_dlpack(qtensor)
 | `phase` | one phase angle per qubit (`num_qubits` values per sample) | `engine.encode([0.0, 1.57], num_qubits=2, encoding_method="phase")` |
 | `iqp`, `iqp-z` | data length matches the IQP parameter shape for `num_qubits` (`iqp-z`: `n`; `iqp`: `n + n*(n-1)/2`) | `engine.encode([0.1, 0.2, 0.3], num_qubits=2, encoding_method="iqp")` |
 
-> Backend support: `amplitude`, `angle`, and `basis` work on both CUDA and AMD. `phase`, `iqp`, and `iqp-z` are CUDA-only today. See [Concepts](./concepts/) for IQP parameter layout, phase encoding semantics, and method details.
+> Device support: all six methods work on both CUDA and AMD. See [Concepts](./concepts/) for IQP parameter layout, phase encoding semantics, and method details.
 
 ## File Inputs
 
@@ -120,17 +120,17 @@ Notes:
 
 ## Tips
 
-- Default `precision` is `"float32"`; pass `precision="float64"` for higher precision: `QdpEngine(device_id=0, precision="float64")`.
+- Default `precision` is `"float32"`; pass `precision="float64"` for higher precision: `Encoder(device_id=0, precision="float64")`.
 - NumPy inputs must be `float64` dtype. CUDA `torch.Tensor` inputs support `float32` or `float64` for `amplitude` and `angle` single-sample or batched inputs; `basis` accepts `int64` or `float32` single-sample or batched index tensors. `iqp` and `iqp-z` CUDA tensor inputs require `float64`, and `phase` currently requires host input.
-- Backend selection is explicit; valid values are `"cuda"` and `"amd"` (with `"triton_amd"` accepted as an alias for `"amd"`).
+- Device selection is explicit; valid values are `"cuda"` and `"amd"`.
 
 ## Troubleshooting
 
 | Problem | Resolution |
 |---------|-----------|
 | `ImportError` on `qumat.qdp` | Activate the project venv: `source mahout/.venv/bin/activate` |
-| `ValueError: Unsupported backend` | Use `backend="cuda"` or `backend="amd"` |
-| AMD route unavailable | Confirm `torch.version.hip` is set, then check `qumat_qdp.is_triton_amd_available()` and install the benchmark group if `triton` is missing |
+| `ValueError: Unsupported device` | Use `device="cuda"` or `device="amd"` |
+| AMD route unavailable | Confirm `torch.version.hip` is set, then check `qumat.qdp.is_triton_amd_available()` and install the benchmark group if `triton` is missing |
 | CUDA build failures (from source) | Run `cargo clean` in `qdp/` and rebuild with `maturin develop` |
 | Out of memory | Reduce `num_qubits` or use `precision="float32"` |
 
@@ -138,7 +138,7 @@ Notes:
 
 - [Concepts](./concepts/) - Quantum encoding concepts and architecture
 - [API Reference](./api/) - Public `qumat.qdp` API
-- [Python API](./python-api/) - `qumat_qdp` package surface, loaders, and benchmarks
+- [Python API](./python-api/) - `qumat.qdp` package surface, loaders, and benchmarks
 - [Examples](./examples/) - Usage examples
 
 ## Help

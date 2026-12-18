@@ -1,6 +1,6 @@
 # Triton AMD Backend
 
-This document describes the Triton-based implementation used by the QDP AMD backend on ROCm.
+This document describes the Triton-based implementation behind QDP's `device="amd"` route on ROCm.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ This installs the benchmark group, including `triton`.
 Use:
 
 ```python
-from qumat_qdp import is_triton_amd_available
+from qumat.qdp import is_triton_amd_available
 print(is_triton_amd_available())
 ```
 
@@ -37,23 +37,24 @@ The check validates:
 
 ```python
 import torch
-from qumat_qdp import QdpEngine
+from qumat.qdp import Encoder
 
-engine = QdpEngine(device_id=0, precision="float32", backend="amd")
+engine = Encoder(device_id=0, precision="float32", device="amd")
 x = torch.randn(64, 1024, device="cuda", dtype=torch.float32)
 qt = engine.encode(x, num_qubits=10, encoding_method="amplitude")
 state = torch.from_dlpack(qt)
 ```
 
-The public `QdpEngine(..., backend="amd")` route goes directly to the Triton
-engine and returns the Python `QuantumTensorWrapper` compatibility wrapper.
-The CUDA route remains Rust-owned and returns the extension `QuantumTensor`.
+The public `Encoder(..., device="amd")` route goes directly to the Triton
+engine and returns a `QuantumTensor` whose `value` is the Triton engine's
+`torch.Tensor`.  The CUDA route returns a `QuantumTensor` whose `value` is the
+extension's native tensor.
 
 ### Triton implementation details
 
 ```python
 import torch
-from qumat_qdp.triton_amd import TritonAmdEngine
+from qumat.qdp.triton_amd import TritonAmdEngine
 
 engine = TritonAmdEngine(device_id=0, precision="float32")
 x = torch.randn(64, 1024, device="cuda", dtype=torch.float32)
@@ -74,14 +75,14 @@ Supported methods:
 Run Triton backend tests:
 
 ```bash
-uv run --project qdp/qdp-python pytest qdp/qdp-python/tests/test_triton_amd_backend.py -q
-uv run --project qdp/qdp-python pytest -m rocm qdp/qdp-python/tests -q
+uv run pytest testing/qdp_python/test_triton_amd_backend.py -q
+uv run pytest -m rocm testing/qdp_python -q
 ```
 
 Tests include:
 - parity against Torch reference outputs (amplitude/angle/basis/iqp)
 - structural checks for `phase` (output is a unit-norm product state)
-- optional parity against CUDA backend reference (when NVIDIA CUDA path is present)
+- optional parity against the CUDA device reference (when NVIDIA CUDA path is present)
 
 ## Baseline benchmark
 

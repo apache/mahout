@@ -14,9 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Backend adapters for the unified Python QDP router."""
+"""Device adapters for the unified Python QDP engine."""
 
-from qumat_qdp.backends.amd import AmdBackendEngine
-from qumat_qdp.backends.cuda import CudaBackendEngine
+from qumat.qdp.devices.amd import AmdDeviceEngine
+from qumat.qdp.devices.cuda import CudaDeviceEngine
 
-__all__ = ["AmdBackendEngine", "CudaBackendEngine"]
+__all__ = ["AmdDeviceEngine", "CudaDeviceEngine"]

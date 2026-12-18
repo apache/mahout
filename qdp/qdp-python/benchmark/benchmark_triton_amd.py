@@ -22,8 +22,9 @@ import argparse
 import time
 
 import torch
-from qumat_qdp import is_triton_amd_available
-from qumat_qdp.triton_amd import TritonAmdEngine
+
+from qumat.qdp import is_triton_amd_available
+from qumat.qdp.triton_amd import TritonAmdEngine
 
 
 def _build_input(

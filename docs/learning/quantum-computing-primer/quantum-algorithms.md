@@ -30,11 +30,11 @@ the worst case.
 Here’s how you can implement the Deutsch-Jozsa algorithm using `qumat`:
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 2 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply Hadamard gates to both qubits
@@ -78,11 +78,11 @@ Grover's algorithm uses amplitude amplification to increase the probability of m
 Here’s a simplified implementation of Grover's algorithm using `qumat`:
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with 3 qubits
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Apply Hadamard gates to all qubits

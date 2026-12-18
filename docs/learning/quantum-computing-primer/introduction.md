@@ -58,11 +58,11 @@ Quantum computing is not just a theoretical concept; it has practical implicatio
 To begin your journey into quantum computing, you'll use the `qumat` library, which provides a simple and unified interface for working with quantum circuits across different backends (e.g., Amazon Braket, Cirq, Qiskit). Here's a quick example to get you started:
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize a quantum circuit with 1 qubit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(1)
 
 # Apply a Hadamard gate to create a superposition

@@ -109,7 +109,7 @@ def run_pytorch(
     device: str,
 ) -> tuple[float, float]:
     """Run PyTorch reference encoding and return (duration_sec, vectors_per_sec)."""
-    from qumat_qdp.torch_ref import encode
+    from torch_ref import encode
 
     dim = _sample_dim(encoding_method, num_qubits)
     all_batches = _generate_batches(
@@ -149,11 +149,11 @@ def run_mahout(
     device_id: int,
 ) -> tuple[float, float]:
     """Run QDP Rust+CUDA pipeline and return (duration_sec, vectors_per_sec)."""
-    from qumat_qdp.api import QdpBenchmark
+    from api import QdpBenchmark
 
     result = (
         QdpBenchmark(device_id=device_id)
-        .backend("rust")
+        .device("cuda")
         .qubits(num_qubits)
         .encoding(encoding_method)
         .batches(total_batches, size=batch_size)
@@ -218,7 +218,7 @@ def run_pytorch_end_to_end(
     device: str,
 ) -> tuple[float, float]:
     """Run PyTorch encoding with data generation inside the timer (end-to-end)."""
-    from qumat_qdp.torch_ref import encode
+    from torch_ref import encode
 
     dim = _sample_dim(encoding_method, num_qubits)
 

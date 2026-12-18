@@ -19,7 +19,7 @@ version = "0.7.0.dev0"
 description = "A library for composing quantum machine learning."
 authors = [{ name = "Apache Mahout", email = "dev@mahout.apache.org" }]
 license = "Apache-2.0"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.10,<3.14"
 readme = "README.md"
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -31,6 +31,7 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Rust",
     "Topic :: Scientific/Engineering",
@@ -38,19 +39,46 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+# The core install is deliberately light: circuits are recorded in Mahout's
+# own representation, so no third-party framework is needed until a circuit
+# is executed on one. Each circuit backend is an extra.
 dependencies = [
-    "qiskit>=2.2.0,<3.0.0",
-    "qiskit-aer>=0.17.2,<0.18.0",
-    "cirq>=1.5.0,<1.6.0",
-    "amazon-braket-sdk>=1.108.0,<2.0",
-    "sympy>=1.14.0,<2.0",
+    "numpy>=1.24",
 ]
 
 [project.optional-dependencies]
-qdp = ["qumat-qdp"]
+qiskit = [
+    "qiskit>=2.2.0,<3.0.0",
+    "qiskit-aer>=0.17.2,<0.18.0",
+]
+cirq = [
+    "cirq>=1.5.0,<1.6.0",
+    "sympy>=1.14.0,<2.0",
+]
+braket = [
+    "amazon-braket-sdk>=1.108.0,<2.0",
+]
+# Every third-party circuit backend.
+all = [
+    "qiskit>=2.2.0,<3.0.0",
+    "qiskit-aer>=0.17.2,<0.18.0",
+    "cirq>=1.5.0,<1.6.0",
+    "sympy>=1.14.0,<2.0",
+    "amazon-braket-sdk>=1.108.0,<2.0",
+]
+# qumat-qdp ships only the compiled `_qdp` extension (Rust + CUDA); all QDP
+# Python code lives in `qumat.qdp`. It has no Python 3.13 build yet, so the
+# extra is only available on the versions it declares support for.
+qdp = ["qumat-qdp==0.7.0.dev0; python_version < '3.13'"]
 
 [dependency-groups]
 dev = [
+    # The test suite exercises every third-party circuit backend.
+    "qiskit>=2.2.0,<3.0.0",
+    "qiskit-aer>=0.17.2,<0.18.0",
+    "cirq>=1.5.0,<1.6.0",
+    "sympy>=1.14.0,<2.0",
+    "amazon-braket-sdk>=1.108.0,<2.0",
     "pytest>=9.0.1",
     "pytest-xdist>=3.8.0",
     "ruff>=0.13.1",
@@ -59,19 +87,14 @@ dev = [
     "maturin>=1.10.2",
     "patchelf>=0.17.2.4",
     "torch>=2.2,<=2.13.0",
-    "numpy>=1.24,<2.0",
+    # numpy 1.x has no Python 3.13 wheels, and tensorflow (via ml-dtypes)
+    # requires numpy>=2.1 on 3.13. Keep the 1.x pin for older versions only.
+    "numpy>=1.24,<2.0; python_version < '3.13'",
+    "numpy>=2.1; python_version >= '3.13'",
     "setuptools>=80.9.0",
     "tensorflow>=2.20",
     "pytest-cov>=7.0.0",
     "pydoc-markdown>=4.8.2",
-]
-
-[tool.uv]
-# Override to fix amazon-braket-default-simulator dependency on old numba/llvmlite
-# The simulator v1.32.1 requires numba 0.53.1 which doesn't support Python 3.10+
-override-dependencies = [
-    "numba>=0.60.0",
-    "llvmlite>=0.43.0",
 ]
 
 [tool.uv.sources]
@@ -92,19 +115,20 @@ markers = [
 exclude = [
     ".github/scripts/",
     "qdp/qdp-python/benchmark/",
+    # Pinned to the released qumat==0.6.0 API, not this source tree.
+    "website/static/hackathon/",
 ]
 
 [tool.ty.analysis]
 # _qdp: compiled Rust extension (no type info for members)
-# api: benchmark module loaded via sys.path in tests
-# qumat_qdp: optional QDP Python package (editable install from qdp/qdp-python)
+# api, torch_ref: benchmark tools loaded via sys.path in tests
 allowed-unresolved-imports = [
     "_qdp",
     "_qdp.*",
     "api",
     "api.*",
-    "qumat_qdp",
-    "qumat_qdp.*",
+    "torch_ref",
+    "torch_ref.*",
 ]
 
 [tool.ruff]

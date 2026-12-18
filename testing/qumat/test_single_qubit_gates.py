@@ -19,7 +19,7 @@ import math
 
 import pytest
 
-from qumat import QuMat
+from qumat import Circuit
 
 from ..utils import TESTING_BACKENDS, get_backend_config, get_state_probability
 
@@ -78,7 +78,7 @@ class TestPauliXGate:
     ):
         """Test Pauli X gate state transitions with parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Prepare initial state: |0⟩ -> |initial_state⟩
@@ -120,7 +120,7 @@ class TestPauliXGate:
     ):
         """Test Pauli X gate on multiple qubits with parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=num_qubits)
 
         # Apply Pauli X to specified qubits
@@ -160,7 +160,7 @@ class TestPauliYGate:
     ):
         """Test Pauli Y gate state transitions with parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Prepare initial state: |0⟩ -> |initial_state⟩
@@ -207,7 +207,7 @@ class TestHadamardGate:
     ):
         """Test Hadamard gate state transitions with parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Prepare initial state: |0⟩ -> |initial_state⟩
@@ -265,7 +265,7 @@ class TestNOTGate:
     ):
         """Test NOT gate state transitions with parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Prepare initial state: |0⟩ -> |initial_state⟩
@@ -352,7 +352,7 @@ class TestUGate:
     ):
         """Test U gate with different parameters using parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply U gate with specified parameters
@@ -424,7 +424,7 @@ def test_u_gate_cross_backend_consistency(theta, phi, lambd):
 
     for backend_name in TESTING_BACKENDS:
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply U gate with specified parameters
@@ -477,7 +477,7 @@ class TestPauliZGate:
     ):
         """Test Pauli Z gate state transitions with parametrized test cases."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Prepare initial state: |0⟩ -> |initial_state⟩
@@ -508,7 +508,7 @@ class TestPauliZGate:
     def test_pauli_z_with_hadamard(self, backend_name):
         """Test Pauli Z gate with Hadamard to verify phase flip effect."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Create |+⟩ state with Hadamard
@@ -548,7 +548,7 @@ class TestTGate:
     ):
         """T gate should preserve computational basis measurement outcomes."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         if initial_state == "1":
@@ -568,7 +568,7 @@ class TestTGate:
     def test_t_gate_phase_visible_via_hzh(self, backend_name):
         """T^4 = Z; H-Z-H should act like X and flip |0> to |1>."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         qumat.apply_hadamard_gate(0)
@@ -588,7 +588,7 @@ class TestTGate:
     def test_t_gate_eight_applications_identity(self, backend_name):
         """T^8 should be identity."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         for _ in range(8):
@@ -600,6 +600,109 @@ class TestTGate:
         )
         assert prob > 0.95, (
             f"Backend: {backend_name}, expected |0> after T^8, "
+            f"got probability {prob:.4f}"
+        )
+
+
+@pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+class TestSGate:
+    """Test class for S gate functionality (S = diag(1, i), phase of pi/2)."""
+
+    @pytest.mark.parametrize(
+        ("initial_state", "expected_state"),
+        [
+            ("0", "0"),  # S leaves |0> unchanged
+            ("1", "1"),  # S only adds a phase to |1>, measurement unchanged
+        ],
+    )
+    def test_s_gate_preserves_basis_states(
+        self, backend_name, initial_state, expected_state
+    ):
+        """S gate should preserve computational basis measurement outcomes."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        if initial_state == "1":
+            qumat.apply_pauli_x_gate(0)
+
+        qumat.apply_s_gate(0)
+        results = qumat.execute_circuit()
+
+        prob = get_state_probability(
+            results, expected_state, num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |{expected_state}> after S, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_s_gate_squared_is_z(self, backend_name):
+        """S^2 = Z; H-S^2-H should act like X and flip |0> to |1>."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        for _ in range(2):
+            qumat.apply_s_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-S^2-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_s_gate_fourth_power_is_identity(self, backend_name):
+        """S^4 = I; H-S^4-H should return |0> to |0>.
+
+        The H sandwich is needed: a diagonal gate alone never changes the
+        measurement outcome of |0>, so S^4 without it would pass trivially.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        for _ in range(4):
+            qumat.apply_s_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-S^4-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_s_gate_phase_sign_is_positive(self, backend_name):
+        """S adds +pi/2, not -pi/2 (i.e. it is S, not S-dagger).
+
+        H-S-T-T-H accumulates pi/2 + pi/4 + pi/4 = pi and ends in |1>.
+        If S were S-dagger the phases would cancel and the result would be |0>.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_s_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-S-T-T-H, "
             f"got probability {prob:.4f}"
         )
 
@@ -618,7 +721,7 @@ def test_t_gate_cross_backend_consistency(phase_applications):
 
     for backend_name in TESTING_BACKENDS:
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Use H ... H sandwich to turn phase into amplitude when needed
@@ -651,7 +754,7 @@ class TestSingleQubitGatesEdgeCases:
     def test_gate_on_uninitialized_circuit(self, backend_name):
         """Test that gates raise error on uninitialized circuit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
 
         # Try to apply gate without creating circuit
         with pytest.raises(RuntimeError, match="circuit not initialized"):
@@ -660,7 +763,7 @@ class TestSingleQubitGatesEdgeCases:
     def test_gate_on_invalid_qubit_index(self, backend_name):
         """Test that gates handle invalid qubit indices appropriately."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         # Different backends may handle this differently
@@ -672,7 +775,7 @@ class TestSingleQubitGatesEdgeCases:
     def test_gate_on_zero_qubit_circuit(self, backend_name):
         """Test gates on zero-qubit circuit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=0)
 
         try:
@@ -685,7 +788,7 @@ class TestSingleQubitGatesEdgeCases:
     def test_multiple_gates_on_same_qubit(self, backend_name):
         """Test applying multiple gates sequentially on the same qubit."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply multiple gates in sequence
@@ -709,7 +812,7 @@ class TestSingleQubitGatesEdgeCases:
     def test_gates_on_different_qubits_independently(self, backend_name):
         """Test that gates on different qubits operate independently."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=3)
 
         # Apply different gates to different qubits
@@ -724,29 +827,11 @@ class TestSingleQubitGatesEdgeCases:
 
         total_shots = sum(results.values())
 
-        # Check qubit 0=|1⟩, qubit 1=superposition, qubit 2=|0⟩
-        # Backends use different bit ordering (little-endian vs big-endian)
-        target_states_count = 0
-        for state, count in results.items():
-            if isinstance(state, str):
-                if backend_name == "qiskit":
-                    # Little-endian: "x01" where x is 0 or 1
-                    if (
-                        len(state) == 3
-                        and state[0] in ["0", "1"]
-                        and state[1] in ["0", "1"]
-                        and state[2] == "1"
-                        and state[0] == "0"
-                    ):
-                        target_states_count += count
-                elif backend_name == "amazon_braket":
-                    # Big-endian: "1x0" where x is 0 or 1
-                    if len(state) == 3 and state[0] == "1" and state[2] == "0":
-                        target_states_count += count
-            else:
-                # Cirq: integer format, |100⟩=4, |101⟩=5
-                if state in [4, 5]:
-                    target_states_count += count
+        # Check qubit 0=|1⟩, qubit 1=superposition, qubit 2=|0⟩.
+        # Keys read qubit 2, qubit 1, qubit 0 on every backend: "0x1".
+        target_states_count = sum(
+            count for state, count in results.items() if state in ("001", "011")
+        )
 
         prob_target = target_states_count / total_shots
         assert prob_target > 0.4, (
@@ -767,7 +852,7 @@ def test_gate_consistency(gate_name, expected_state_or_behavior):
 
     for backend_name in TESTING_BACKENDS:
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
 
         # Apply the gate based on gate_name

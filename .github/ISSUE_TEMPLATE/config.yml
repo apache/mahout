@@ -1,4 +1,3 @@
-#
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
 # this work for additional information regarding copyright ownership.
@@ -14,8 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""AMD backend adapter backed by the Triton ROCm engine."""
-
-from qumat_qdp.triton_amd import TritonAmdEngine as AmdBackendEngine
-
-__all__ = ["AmdBackendEngine"]
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question or get support
+    url: https://github.com/apache/mahout/discussions
+    about: Usage questions, ideas, and general discussion belong in GitHub Discussions.
+  - name: Mahout dev mailing list
+    url: https://lists.apache.org/list.html?dev@mahout.apache.org
+    about: Design discussions, release votes, and anything that needs the wider community.
+  - name: Report a security vulnerability
+    url: https://www.apache.org/security/
+    about: Please do not open a public issue for security problems. Follow the ASF security process instead.

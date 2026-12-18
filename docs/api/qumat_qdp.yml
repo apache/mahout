@@ -16,14 +16,12 @@
 loaders:
   - type: python
     search_path:
-      - ../../qdp/qdp-python
+      - ../..
     modules:
-      - qumat_qdp._backend
-      - qumat_qdp.api
-      - qumat_qdp.backend
-      - qumat_qdp.tensor
-      - qumat_qdp.loader
-      - qumat_qdp.triton_amd
+      - qumat.qdp.engine
+      - qumat.qdp.tensor
+      - qumat.qdp.loader
+      - qumat.qdp.triton_amd
 
 # Generated QDP docs intentionally load implementation modules so pydoc-markdown
 # can render full class and method details. Source docstrings define the public

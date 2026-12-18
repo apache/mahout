@@ -146,6 +146,16 @@ function Sidebar() {
         <div className={styles.cardBody}>
           <ul className={styles.linkList}>
             <li>
+              Community Over Code Glasgow 2026 -{' '}
+              <a
+                href="https://www.youtube.com/watch?v=EOVpmaPkJtc"
+                target="_blank"
+                rel="noopener noreferrer">
+                Accelerating Quantum Machine Learning: Building a
+                GPU-Accelerated Data Plane (QDP) with Rust and CUDA
+              </a>
+            </li>
+            <li>
               Community Over Code Asia 2026 -{' '}
               <a
                 href="https://asia.communityovercode.org/sessions/general-1194670.html"

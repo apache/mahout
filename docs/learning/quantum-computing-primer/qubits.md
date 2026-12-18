@@ -41,7 +41,7 @@ $$\vert 1\rangle = \begin{pmatrix} 0 \\ 1 \end{pmatrix}$$
 In `qumat`, qubits are created by initializing a quantum circuit with a specified number of qubits. The `create_empty_circuit` function is used to create a circuit with a given number of qubits. Here's an example of creating a quantum circuit with a single qubit:
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit with a single qubit
 backend_config = {
@@ -52,7 +52,7 @@ backend_config = {
     }
 }
 
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(1)  # Create a circuit with 1 qubit
 ```
 

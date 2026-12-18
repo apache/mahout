@@ -14,7 +14,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from . import qdp
-from .qumat import QuMat
+"""Qumat: build quantum circuits and encode data for quantum machine learning.
 
-__all__: list[str] = ["QuMat", "qdp"]
+Two entry points, two independent choices:
+
+- ``Circuit(backend=...)`` builds and runs circuits.  ``backend`` picks the
+  engine that executes the circuit: ``"qiskit"``, ``"cirq"``,
+  ``"amazon_braket"``, or ``"qdp"`` (Mahout's own GPU engine, CUDA only).
+- ``Encoder(device=...)`` encodes classical data into quantum states with QDP.
+  ``device`` picks the GPU platform: ``"cuda"`` or ``"amd"``.
+
+``Circuit.initialize(state)`` connects them: it prepares a circuit in a state
+produced by an ``Encoder``.
+"""
+
+from . import qdp
+from .circuit import SUPPORTED_BACKENDS, Circuit
+from .qdp import Encoder, QuantumDataLoader, QuantumTensor
+
+__all__: list[str] = [
+    "SUPPORTED_BACKENDS",
+    "Circuit",
+    "Encoder",
+    "QuantumDataLoader",
+    "QuantumTensor",
+    "qdp",
+]

@@ -16,11 +16,11 @@ Quantum cryptography leverages the principles of quantum mechanics to create sec
 Below is a simplified example of how to implement a basic QKD protocol using `qumat`. This example demonstrates the generation of a shared key between two parties, Alice and Bob.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Alice prepares her qubits
@@ -45,11 +45,11 @@ Quantum simulation involves using a quantum computer to simulate quantum systems
 In this example, we simulate a simple quantum system, such as a hydrogen molecule, using `qumat`. The goal is to find the ground state energy of the molecule.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'statevector_simulator', 'shots': 1}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to simulate the hydrogen molecule
@@ -70,11 +70,11 @@ Quantum machine learning (QML) is an emerging field that combines quantum comput
 In this example, we implement a basic quantum classifier using `qumat`. The classifier is trained to distinguish between two classes based on a simple dataset.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to create a quantum classifier
@@ -96,11 +96,11 @@ Quantum optimization involves using quantum algorithms to solve optimization pro
 In this example, we use `qumat` to implement a simple QAOA circuit to solve a basic optimization problem.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement QAOA
@@ -123,11 +123,11 @@ Quantum chemistry involves the application of quantum mechanics to chemical syst
 In this example, we use `qumat` to simulate a simple chemical reaction, such as the formation of a hydrogen molecule from two hydrogen atoms.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'statevector_simulator', 'shots': 1}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to simulate the chemical reaction
@@ -149,11 +149,11 @@ Quantum finance involves the application of quantum computing to financial probl
 In this example, we use `qumat` to implement a simple quantum algorithm for portfolio optimization.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement portfolio optimization
@@ -174,11 +174,11 @@ Quantum artificial intelligence (QAI) combines quantum computing with artificial
 In this example, we use `qumat` to implement a simple quantum neural network (QNN) for a basic classification task.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement a quantum neural network
@@ -200,11 +200,11 @@ Quantum sensing involves using quantum systems to measure physical quantities wi
 In this example, we use `qumat` to implement a simple quantum sensor for measuring a physical quantity, such as magnetic field strength.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'statevector_simulator', 'shots': 1}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement a quantum sensor
@@ -225,11 +225,11 @@ Quantum communication involves the transmission of information using quantum sta
 In this example, we use `qumat` to implement a quantum teleportation protocol, which allows the transfer of quantum information from one qubit to another.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'statevector_simulator', 'shots': 1}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Apply gates to implement quantum teleportation
@@ -250,11 +250,11 @@ Quantum error correction is essential for building reliable quantum computers. Q
 In this example, we use `qumat` to implement a simple quantum error correction code, such as the bit-flip code.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
 # Apply gates to implement the bit-flip code
@@ -283,11 +283,11 @@ Quantum games are games that incorporate quantum mechanics into their rules or s
 In this example, we use `qumat` to implement a simple quantum game, such as the quantum version of the classic game "Rock-Paper-Scissors."
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement the quantum game
@@ -307,11 +307,11 @@ Quantum random number generation (QRNG) uses the inherent randomness of quantum 
 In this example, we use `qumat` to implement a simple quantum random number generator.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(1)
 
 # Apply a Hadamard gate to generate a random bit
@@ -330,11 +330,11 @@ Quantum image processing involves using quantum algorithms to process and analyz
 In this example, we use `qumat` to implement a simple quantum image processing algorithm, such as edge detection.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement edge detection
@@ -354,11 +354,11 @@ Quantum natural language processing (QNLP) involves using quantum algorithms to 
 In this example, we use `qumat` to implement a simple quantum NLP algorithm, such as text classification.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement text classification
@@ -378,11 +378,11 @@ Quantum robotics involves using quantum computing to enhance the capabilities of
 In this example, we use `qumat` to implement a simple quantum robotics algorithm, such as path planning.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement path planning
@@ -402,11 +402,11 @@ The quantum internet is a proposed network that uses quantum communication proto
 In this example, we use `qumat` to implement a simple quantum internet protocol, such as quantum key distribution.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'qasm_simulator', 'shots': 1000}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to implement quantum key distribution
@@ -426,11 +426,11 @@ Quantum biology explores the role of quantum mechanics in biological processes. 
 In this example, we use `qumat` to simulate a simple biological process, such as photosynthesis.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'statevector_simulator', 'shots': 1}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to simulate photosynthesis
@@ -450,11 +450,11 @@ Quantum materials science involves using quantum computing to study and design n
 In this example, we use `qumat` to simulate a simple material, such as graphene.
 
 ```python
-from qumat import QuMat
+from qumat import Circuit
 
 # Initialize the quantum circuit
 backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type': 'statevector_simulator', 'shots': 1}}
-qc = QuMat(backend_config)
+qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to simulate graphene
