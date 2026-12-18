@@ -180,7 +180,7 @@ class TestParameterBinding:
     def test_shared_parameter_name_on_two_gates(self, backend_name):
         """A parameter name refers to one symbolic parameter wherever it is used."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         # Same name on two gates (e.g. a layer of Rx(theta) on every qubit)
@@ -200,7 +200,7 @@ class TestParameterBinding:
     def test_shared_parameter_name_across_gate_types(self, backend_name):
         """One name can be shared across different rotation gate types."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         qumat.apply_rx_gate(0, "t")
@@ -222,7 +222,7 @@ class TestParameterBinding:
     def test_shared_parameter_name_state_vector(self, backend_name):
         """Shared parameter binds consistently when reading the state vector."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=2)
 
         qumat.apply_rx_gate(0, "t")
