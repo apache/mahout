@@ -24,11 +24,11 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use qdp_core::{Dtype, Encoding, QdpEngine as CoreEngine};
 
-#[cfg(target_os = "linux")]
+#[cfg(qdp_gpu_platform)]
 use crate::loader::{
     PyQuantumLoader, config_from_args, parse_dtype, parse_null_handling, path_from_py,
 };
-#[cfg(target_os = "linux")]
+#[cfg(qdp_gpu_platform)]
 use crate::simulator::StateVectorSimulator;
 
 /// PyO3 wrapper for QdpEngine
@@ -77,7 +77,7 @@ impl QdpEngine {
     ///
     /// Returns:
     ///     StateVectorSimulator sharing this engine's GPU device
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     fn simulator(&self, num_qubits: usize) -> PyResult<StateVectorSimulator> {
         self.engine
             .simulator(num_qubits)
@@ -97,7 +97,7 @@ impl QdpEngine {
     ///
     /// Returns:
     ///     StateVectorSimulator holding the encoded state
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     #[pyo3(signature = (data, num_qubits, encoding_method="amplitude"))]
     fn encode_into_simulator(
         &self,
@@ -126,7 +126,7 @@ impl QdpEngine {
     ///
     /// Returns:
     ///     StateVectorSimulator holding ``data.shape[0]`` encoded states
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     #[pyo3(signature = (data, num_qubits, encoding_method="amplitude"))]
     fn encode_batch_into_simulator(
         &self,
@@ -614,7 +614,7 @@ impl QdpEngine {
     }
 
     // --- Loader factory methods (Linux only) ---
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     /// Create a synthetic-data pipeline iterator (for QuantumDataLoader.source_synthetic()).
     #[pyo3(signature = (total_batches, batch_size, num_qubits, encoding_method, seed=None, null_handling=None))]
     fn create_synthetic_loader(
@@ -647,7 +647,7 @@ impl QdpEngine {
         Ok(PyQuantumLoader::new(Some(iter)))
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     /// Create a file-backed pipeline iterator (full read then batch; for QuantumDataLoader.source_file(path)).
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (path, batch_size, num_qubits, encoding_method, batch_limit=None, null_handling=None, dtype=None))]
@@ -698,7 +698,7 @@ impl QdpEngine {
         Ok(PyQuantumLoader::new(Some(iter)))
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(qdp_gpu_platform)]
     /// Create a streaming Parquet pipeline iterator (for QuantumDataLoader.source_file(path, streaming=True)).
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (path, batch_size, num_qubits, encoding_method, batch_limit=None, null_handling=None, dtype=None))]
