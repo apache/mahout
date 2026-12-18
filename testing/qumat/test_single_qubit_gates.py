@@ -707,6 +707,82 @@ class TestSGate:
         )
 
 
+@pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+class TestTDaggerGate:
+    """Test class for T-dagger gate functionality (T† = diag(1, e^{-i*pi/4}))."""
+
+    def test_tdg_cancels_t(self, backend_name):
+        """T followed by T-dagger is the identity.
+
+        H-T-T†-H collapses to H-H = I, so |0> must be measured. Without the
+        H sandwich the phases would be invisible in the measurement.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_tdg_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-T-Tdg-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_tdg_phase_sign_is_negative(self, backend_name):
+        """T-dagger adds -pi/4, not +pi/4 (i.e. it is T-dagger, not T).
+
+        H-Tdg-Tdg-T-T-H accumulates -pi/4 - pi/4 + pi/4 + pi/4 = 0 and ends
+        in |0>. If T-dagger had the T sign the phases would add up to pi and
+        the result would be |1>.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_tdg_gate(0)
+        qumat.apply_tdg_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-Tdg-Tdg-T-T-H, "
+            f"got probability {prob:.4f}"
+        )
+
+    def test_tdg_eighth_power_is_identity(self, backend_name):
+        """T-dagger^8 = I; H-Tdg^8-H should return |0> to |0>."""
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        for _ in range(8):
+            qumat.apply_tdg_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "0", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |0> after H-Tdg^8-H, "
+            f"got probability {prob:.4f}"
+        )
+
+
 @pytest.mark.parametrize(
     "phase_applications",
     [
