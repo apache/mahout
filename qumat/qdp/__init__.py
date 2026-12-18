@@ -100,6 +100,7 @@ def is_native_cuda_available() -> bool:
 
 
 from qumat.qdp.engine import SUPPORTED_DEVICES, Encoder
+from qumat.qdp.estimate import MemoryEstimate, estimate_memory
 from qumat.qdp.loader import QuantumDataLoader
 from qumat.qdp.tensor import QuantumTensor
 from qumat.qdp.triton_amd import TritonAmdEngine, is_triton_amd_available
@@ -107,11 +108,13 @@ from qumat.qdp.triton_amd import TritonAmdEngine, is_triton_amd_available
 __all__ = [
     "SUPPORTED_DEVICES",
     "Encoder",
+    "MemoryEstimate",
     "NativeQdpEngine",
     "NativeQuantumTensor",
     "QuantumDataLoader",
     "QuantumTensor",
     "TritonAmdEngine",
+    "estimate_memory",
     "is_native_cuda_available",
     "is_triton_amd_available",
 ]
