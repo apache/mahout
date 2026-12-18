@@ -37,7 +37,7 @@ class TestCreateCircuit:
     def test_create_empty_circuit_resets_parameters(self, backend_name):
         """Parameters from a previous circuit do not carry over to a new one."""
         backend_config = get_backend_config(backend_name)
-        qumat = QuMat(backend_config)
+        qumat = Circuit(backend_config)
         qumat.create_empty_circuit(num_qubits=1)
         qumat.apply_rx_gate(0, "theta")
 
