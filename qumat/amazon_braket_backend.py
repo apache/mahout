@@ -141,6 +141,18 @@ def apply_t_gate(circuit: CircuitLike, qubit_index: int) -> None:
     circuit.t(qubit_index)
 
 
+def apply_phase_gate(
+    circuit: CircuitLike,
+    qubit_index: int,
+    angle: float | int | str,
+) -> None:
+    if isinstance(angle, (int, float)):
+        circuit.phaseshift(qubit_index, angle)
+    else:
+        param = FreeParameter(angle)
+        circuit.phaseshift(qubit_index, param)
+
+
 def apply_s_gate(circuit: CircuitLike, qubit_index: int) -> None:
     circuit.s(qubit_index)
 

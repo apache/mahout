@@ -93,6 +93,11 @@ fn t_gate() -> Matrix2 {
     ]
 }
 
+/// Phase gate P(lambda) = diag(1, e^{i*lambda}).
+fn phase_gate(angle: f64) -> Matrix2 {
+    [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, angle.cos(), angle.sin()]
+}
+
 fn rx(angle: f64) -> Matrix2 {
     let (s, c) = (angle / 2.0).sin_cos();
     [c, 0.0, 0.0, -s, 0.0, -s, c, 0.0]
@@ -183,6 +188,10 @@ pub fn lower(op: &GateOp) -> Result<Primitive> {
         "s" => {
             expect(op, 1, 0)?;
             unitary(op, S_GATE)
+        }
+        "phase" => {
+            expect(op, 1, 1)?;
+            unitary(op, phase_gate(op.params[0]))
         }
         "rx" => {
             expect(op, 1, 1)?;
@@ -308,6 +317,7 @@ mod tests {
             op("hadamard", &[0], &[]),
             op("t", &[0], &[]),
             op("s", &[0], &[]),
+            op("phase", &[0], &[0.37]),
             op("rx", &[0], &[0.37]),
             op("ry", &[0], &[-1.2]),
             op("rz", &[0], &[2.5]),
