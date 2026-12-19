@@ -57,6 +57,26 @@ def test_initialize_round_trips_through_state_vector(backend_name):
 
 
 @pytest.mark.parametrize("backend_name", STATE_BACKENDS)
+@pytest.mark.parametrize("bind_first", [False, True])
+def test_initialize_discards_parameters_from_discarded_gates(backend_name, bind_first):
+    qc = Circuit(get_backend_config(backend_name))
+    qc.create_empty_circuit(num_qubits=1)
+    qc.apply_rx_gate(0, "theta")
+    if bind_first:
+        qc.bind_parameters({"theta": np.pi})
+
+    qc.initialize([1.0, 0.0])
+
+    _assert_same_state(qc.get_final_state_vector(), np.array([1.0, 0.0]))
+    assert qc.execute_circuit() == {"0": _shots(backend_name)}
+    assert qc.parameters == {}
+
+    # Reusing the name starts a new, unbound parameter, not the old value.
+    qc.apply_rx_gate(0, "theta")
+    assert qc.parameters == {"theta": None}
+
+
+@pytest.mark.parametrize("backend_name", STATE_BACKENDS)
 def test_initialize_accepts_qdp_shaped_batch_of_one(backend_name):
     qc = Circuit(get_backend_config(backend_name))
     qc.create_empty_circuit(num_qubits=2)
