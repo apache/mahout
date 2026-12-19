@@ -86,6 +86,28 @@ class TestLoadData:
         with pytest.raises(RuntimeError, match="circuit not initialized"):
             qc.load_data([1.0, 0.0])
 
+    def test_qdp_load_data_discards_parameters_from_discarded_gates(self, monkeypatch):
+        from qumat import qdp_backend
+
+        # Only exercise the Python circuit layer; no native GPU is needed.
+        monkeypatch.setattr(
+            qdp_backend,
+            "initialize_backend",
+            lambda config: qdp_backend.QdpBackend(engine=None),
+        )
+        qc = Circuit(backend="qdp")
+        qc.create_empty_circuit(num_qubits=1)
+        qc.apply_rx_gate(0, "bound")
+        qc.bind_parameters({"bound": 0.5})
+        qc.apply_ry_gate(0, "unbound")
+
+        qc.load_data([1.0, 0.0])
+
+        assert qc.parameters == {}
+        native = qc.to_native()
+        assert native.ops == []
+        assert isinstance(native.initial_state, qdp_backend.EncodedInput)
+
 
 class _FakeEncoder:
     """Stands in for ``qumat.Encoder`` without needing a GPU."""

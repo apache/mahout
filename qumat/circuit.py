@@ -314,10 +314,14 @@ class Circuit:
             if not self.backend_module.SUPPORTS_STATE_INITIALIZATION:
                 # Fail now rather than at execution time; the backend raises.
                 self.backend_module.initialize_state(None, prepared)
-        # Preparing a state resets the qubits, so earlier gates are dropped.
+        self._replace_initial_state(prepared)
+
+    def _replace_initial_state(self, state: Any, batch_size: int | None = None) -> None:
+        """Replace the circuit state and discard earlier gates and their parameters."""
         self._ir.operations.clear()
-        self._ir.initial_state = prepared
-        self._ir.batch_size = None
+        self.parameters.clear()
+        self._ir.initial_state = state
+        self._ir.batch_size = batch_size
 
     def load_data(
         self,
@@ -393,11 +397,9 @@ class Circuit:
                     f"{self.backend_name!r} backend, which encodes on its own "
                     "CUDA engine. Omit device."
                 )
-            self._ir.operations.clear()
-            self._ir.initial_state = self.backend_module.EncodedInput(
-                array, encoding_method
+            self._replace_initial_state(
+                self.backend_module.EncodedInput(array, encoding_method), batch_size
             )
-            self._ir.batch_size = batch_size
             return
 
         encoder = self.encoder
