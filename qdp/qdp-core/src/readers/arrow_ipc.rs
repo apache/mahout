@@ -148,8 +148,7 @@ impl DataReader for ArrowIPCReader {
                         // the row validity instead of relying on null children.
                         for i in 0..list_array.len() {
                             if list_array.is_valid(i) {
-                                let row = float_array
-                                    .slice(list_array.value_offset(i) as usize, current_size);
+                                let row = float_array.slice(i * current_size, current_size);
                                 handle_float64_nulls(&mut all_data, &row, self.null_handling)?;
                                 continue;
                             }
