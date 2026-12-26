@@ -141,7 +141,32 @@ impl DataReader for ArrowIPCReader {
                         .downcast_ref::<Float64Array>()
                         .ok_or_else(|| MahoutError::Io("Values must be Float64".to_string()))?;
 
-                    handle_float64_nulls(&mut all_data, float_array, self.null_handling)?;
+                    if list_array.null_count() == 0 {
+                        handle_float64_nulls(&mut all_data, float_array, self.null_handling)?;
+                    } else {
+                        // A null row can still hold values in the child buffer, so check
+                        // the row validity instead of relying on null children.
+                        for i in 0..list_array.len() {
+                            if list_array.is_valid(i) {
+                                let row = float_array.slice(i * current_size, current_size);
+                                handle_float64_nulls(&mut all_data, &row, self.null_handling)?;
+                                continue;
+                            }
+                            match self.null_handling {
+                                NullHandling::Reject => {
+                                    return Err(MahoutError::InvalidInput(
+                                        "Null outer row in FixedSizeList column. Use \
+                                         NullHandling::FillZero to replace with zeros, \
+                                         or clean the data at the source."
+                                            .to_string(),
+                                    ));
+                                }
+                                NullHandling::FillZero => {
+                                    all_data.extend(std::iter::repeat_n(0.0_f64, current_size));
+                                }
+                            }
+                        }
+                    }
 
                     num_samples += list_array.len();
                 }
@@ -267,6 +292,7 @@ impl DataReader for ArrowIPCReader {
 mod tests {
     use super::*;
     use arrow::array::{ArrayRef, Float64Builder, ListBuilder, RecordBatch};
+    use arrow::buffer::NullBuffer;
     use arrow::datatypes::{DataType, Field, Schema};
     use arrow::ipc::writer::FileWriter as ArrowIpcFileWriter;
     use std::fs;
@@ -474,5 +500,57 @@ mod tests {
         let mut reader = ArrowIPCReader::new(file.path(), NullHandling::FillZero).unwrap();
         let err = reader.read_batch().unwrap_err().to_string();
         assert!(err.contains("every row is null"), "unexpected error: {err}");
+    }
+
+    /// Writes one FixedSizeList<Float64, 2> column. Rows marked `false` in `valid` are
+    /// null, but their values stay in the child buffer.
+    fn write_ipc_masked_fixed_size_list(values: Vec<f64>, valid: Vec<bool>) -> TempTestFile {
+        let item_field = Arc::new(Field::new("item", DataType::Float64, true));
+        let list_field = Field::new("data", DataType::FixedSizeList(item_field.clone(), 2), true);
+        let schema = Arc::new(Schema::new(vec![list_field]));
+        let array = FixedSizeListArray::new(
+            item_field,
+            2,
+            Arc::new(Float64Array::from(values)),
+            Some(NullBuffer::from(valid)),
+        );
+        write_test_arrow_ipc(schema, vec![Arc::new(array)])
+    }
+
+    #[test]
+    fn test_arrow_ipc_reader_fixed_size_list_null_row_fill_zero() {
+        // [[1,2], null, [3,4]] with 77, 88 left in the buffer under the null row
+        let file = write_ipc_masked_fixed_size_list(
+            vec![1.0, 2.0, 77.0, 88.0, 3.0, 4.0],
+            vec![true, false, true],
+        );
+        let mut reader = ArrowIPCReader::new(file.path(), NullHandling::FillZero).unwrap();
+        let (data, num_samples, sample_size) = reader.read_batch().unwrap();
+        assert_eq!(data, vec![1.0, 2.0, 0.0, 0.0, 3.0, 4.0]);
+        assert_eq!(num_samples, 3);
+        assert_eq!(sample_size, 2);
+    }
+
+    #[test]
+    fn test_arrow_ipc_reader_fixed_size_list_null_row_reject() {
+        let file = write_ipc_masked_fixed_size_list(
+            vec![1.0, 2.0, 77.0, 88.0, 3.0, 4.0],
+            vec![true, false, true],
+        );
+        let mut reader = ArrowIPCReader::new(file.path(), NullHandling::Reject).unwrap();
+        let err = reader.read_batch().unwrap_err().to_string();
+        assert!(err.contains("Null outer row"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn test_arrow_ipc_reader_fixed_size_list_all_null_fill_zero() {
+        // The width comes from the schema, so an all-null column still has a sample size.
+        let file =
+            write_ipc_masked_fixed_size_list(vec![77.0, 88.0, 99.0, 11.0], vec![false, false]);
+        let mut reader = ArrowIPCReader::new(file.path(), NullHandling::FillZero).unwrap();
+        let (data, num_samples, sample_size) = reader.read_batch().unwrap();
+        assert_eq!(data, vec![0.0; 4]);
+        assert_eq!(num_samples, 2);
+        assert_eq!(sample_size, 2);
     }
 }
