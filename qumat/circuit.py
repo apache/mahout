@@ -16,8 +16,10 @@
 #
 from __future__ import annotations
 
+import operator
 from collections.abc import Mapping
 from importlib import import_module
+from numbers import Integral
 from types import ModuleType
 from typing import Any
 
@@ -439,7 +441,7 @@ class Circuit:
         :raises TypeError: if qubit_index is not an integer.
         :raises ValueError: if qubit_index is negative or out of range.
         """
-        if not isinstance(qubit_index, int):
+        if not isinstance(qubit_index, Integral):
             raise TypeError(
                 f"{param_name} must be an integer, got {type(qubit_index).__name__}"
             )
@@ -977,6 +979,8 @@ class Circuit:
         total_shots = sum(results.values())
         if total_shots == 0:
             return 0.0
+        # Negating an unsigned NumPy integer would wrap around.
+        ancilla_qubit = operator.index(ancilla_qubit)
         # Qubit q is the (q + 1)-th character from the right.
         zero_shots = sum(
             shots
