@@ -28,6 +28,7 @@ means, and it is the input a Mahout-native execution engine consumes.
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from types import ModuleType
@@ -92,6 +93,10 @@ class CircuitIR:
     def append(self, name: str, *args: Any) -> Operation:
         """Append a gate; ``args`` are its qubits followed by its parameters.
 
+        Qubit indices are stored as plain ``int``, so backends never see
+        NumPy integers.
+
+        :raises TypeError: If a qubit index is not an integer.
         :raises ValueError: If ``name`` is not a known gate or the argument
             count does not match the gate.
         """
@@ -104,7 +109,8 @@ class CircuitIR:
             raise ValueError(
                 f"Gate {name!r} acts on {arity} qubit(s), got {len(args)} argument(s)."
             )
-        operation = Operation(name, tuple(args[:arity]), tuple(args[arity:]))
+        qubits = tuple(operator.index(qubit) for qubit in args[:arity])
+        operation = Operation(name, qubits, tuple(args[arity:]))
         self.operations.append(operation)
         return operation
 
