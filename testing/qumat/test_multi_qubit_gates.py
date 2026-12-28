@@ -461,32 +461,82 @@ class TestMultiQubitGatesEdgeCases:
             pass
 
     @pytest.mark.parametrize(
-        ("num_qubits", "gate_name", "gate_args"),
+        ("num_qubits", "method_name", "gate_args"),
         [
-            (2, "cnot", (0, 0)),
-            (3, "cnot", (1, 1)),
-            (4, "cnot", (2, 2)),
-            (3, "toffoli", (0, 0, 0)),
-            (4, "toffoli", (1, 1, 1)),
-            (5, "toffoli", (2, 2, 2)),
-            (3, "toffoli", (0, 1, 0)),
-            (3, "toffoli", (0, 0, 1)),
+            (2, "apply_cnot_gate", (0, 0)),
+            (3, "apply_cnot_gate", (1, 1)),
+            (2, "apply_cz_gate", (0, 0)),
+            (3, "apply_cz_gate", (1, 1)),
+            (2, "apply_swap_gate", (0, 0)),
+            (3, "apply_swap_gate", (2, 2)),
+            (3, "apply_toffoli_gate", (0, 0, 0)),
+            (3, "apply_toffoli_gate", (0, 0, 1)),
+            (3, "apply_toffoli_gate", (0, 1, 0)),
+            (3, "apply_toffoli_gate", (1, 0, 0)),
+            (4, "apply_toffoli_gate", (1, 1, 1)),
+            (3, "apply_cswap_gate", (0, 0, 0)),
+            (3, "apply_cswap_gate", (0, 0, 1)),
+            (3, "apply_cswap_gate", (0, 1, 0)),
+            (3, "apply_cswap_gate", (1, 0, 0)),
+            (3, "apply_cswap_gate", (0, 1, 1)),
+            (3, "swap_test", (0, 0, 0)),
+            (3, "swap_test", (0, 0, 1)),
+            (3, "swap_test", (0, 1, 0)),
+            (3, "swap_test", (1, 0, 0)),
+            (3, "measure_overlap", (0, 0, 0)),
+            (3, "measure_overlap", (0, 1, 0)),
+            (3, "measure_overlap", (1, 0, 0)),
+            (3, "measure_overlap", (1, 1, 0)),
         ],
     )
     def test_gate_with_same_qubits(
-        self, backend_name, num_qubits, gate_name, gate_args
+        self, backend_name, num_qubits, method_name, gate_args
     ):
-        """Test gates with same qubits (should raise error or handle gracefully)."""
+        """Multi-qubit gates and helpers reject duplicate qubits immediately."""
         qumat = create_qumat_instance(backend_name, num_qubits=num_qubits)
-        try:
-            if gate_name == "cnot":
-                qumat.apply_cnot_gate(*gate_args)
-            else:
-                qumat.apply_toffoli_gate(*gate_args)
-            results = qumat.execute_circuit()
-            assert results is not None
-        except (ValueError, RuntimeError, Exception):
-            pass
+        with pytest.raises(ValueError, match="distinct"):
+            getattr(qumat, method_name)(*gate_args)
+        assert qumat.circuit is not None
+        assert len(qumat.circuit) == 0
+
+    def test_duplicate_qubit_error_message_details(self, backend_name):
+        """Error message names both conflicting parameters and the qubit index."""
+        qumat = create_qumat_instance(backend_name, num_qubits=3)
+        with pytest.raises(
+            ValueError,
+            match=r"control_qubit_index.*target_qubit_index.*qubit 1",
+        ):
+            qumat.apply_cnot_gate(1, 1)
+        with pytest.raises(
+            ValueError,
+            match=r"ancilla_qubit.*qubit1.*qubit 0",
+        ):
+            qumat.measure_overlap(0, 1)
+        assert qumat.circuit is not None
+        assert len(qumat.circuit) == 0
+
+    def test_duplicate_qubit_rejected_without_declared_num_qubits(self, backend_name):
+        """Duplicate qubits are rejected even when create_empty_circuit() omits num_qubits."""
+        qumat = Circuit(get_backend_config(backend_name))
+        qumat.create_empty_circuit()
+        with pytest.raises(ValueError, match="distinct"):
+            qumat.apply_cnot_gate(0, 0)
+        assert qumat.circuit is not None
+        assert len(qumat.circuit) == 0
+
+    def test_individual_qubit_validation_precedes_distinctness(self, backend_name):
+        """Type, negative, and bounds errors still fire before duplicate checks."""
+        qumat = create_qumat_instance(backend_name, num_qubits=2)
+        with pytest.raises(TypeError, match="must be an integer"):
+            qumat.apply_cnot_gate("0", "0")
+        with pytest.raises(TypeError, match="must be an integer"):
+            qumat.apply_toffoli_gate(0, 0, "1")
+        with pytest.raises(ValueError, match="cannot be negative"):
+            qumat.apply_cnot_gate(-1, -1)
+        with pytest.raises(ValueError, match="out of range"):
+            qumat.apply_swap_gate(5, 5)
+        assert qumat.circuit is not None
+        assert len(qumat.circuit) == 0
 
     def test_cnot_cross_backend_consistency(self, backend_name):
         """Test that CNOT gate produces consistent results across all backends."""

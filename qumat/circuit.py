@@ -451,6 +451,24 @@ class Circuit:
                 f"{self.num_qubits} qubits (valid range: 0-{self.num_qubits - 1})"
             )
 
+    def _validate_distinct_qubits(self, *qubits: tuple[int, str]) -> None:
+        """Validate that all qubit indices are in bounds and distinct.
+
+        :param qubits: ``(qubit_index, param_name)`` pairs to validate.
+        :raises TypeError: If any qubit index is not an integer.
+        :raises ValueError: If any qubit index is out of range or duplicated.
+        """
+        for qubit_index, param_name in qubits:
+            self._validate_qubit_index(qubit_index, param_name)
+        seen: dict[int, str] = {}
+        for qubit_index, param_name in qubits:
+            if qubit_index in seen:
+                raise ValueError(
+                    f"Qubit indices must be distinct, but {seen[qubit_index]} "
+                    f"and {param_name} both refer to qubit {qubit_index}"
+                )
+            seen[qubit_index] = param_name
+
     def apply_not_gate(self, qubit_index: int) -> None:
         """Apply a NOT gate (Pauli-X gate) to the specified qubit.
 
@@ -492,10 +510,13 @@ class Circuit:
         :param target_qubit_index: Index of the target qubit.
         :type target_qubit_index: int
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
         self._ensure_circuit_initialized()
-        self._validate_qubit_index(control_qubit_index, "control_qubit_index")
-        self._validate_qubit_index(target_qubit_index, "target_qubit_index")
+        self._validate_distinct_qubits(
+            (control_qubit_index, "control_qubit_index"),
+            (target_qubit_index, "target_qubit_index"),
+        )
         self._ir.append("cnot", control_qubit_index, target_qubit_index)
 
     def apply_cz_gate(self, qubit_index1: int, qubit_index2: int) -> None:
@@ -509,10 +530,13 @@ class Circuit:
         :param qubit_index2: Index of the second qubit.
         :type qubit_index2: int
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
         self._ensure_circuit_initialized()
-        self._validate_qubit_index(qubit_index1, "qubit_index1")
-        self._validate_qubit_index(qubit_index2, "qubit_index2")
+        self._validate_distinct_qubits(
+            (qubit_index1, "qubit_index1"),
+            (qubit_index2, "qubit_index2"),
+        )
         self._ir.append("cz", qubit_index1, qubit_index2)
 
     def apply_toffoli_gate(
@@ -533,11 +557,14 @@ class Circuit:
         :param target_qubit_index: Index of the target qubit.
         :type target_qubit_index: int
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
         self._ensure_circuit_initialized()
-        self._validate_qubit_index(control_qubit_index1, "control_qubit_index1")
-        self._validate_qubit_index(control_qubit_index2, "control_qubit_index2")
-        self._validate_qubit_index(target_qubit_index, "target_qubit_index")
+        self._validate_distinct_qubits(
+            (control_qubit_index1, "control_qubit_index1"),
+            (control_qubit_index2, "control_qubit_index2"),
+            (target_qubit_index, "target_qubit_index"),
+        )
         self._ir.append(
             "toffoli", control_qubit_index1, control_qubit_index2, target_qubit_index
         )
@@ -550,10 +577,13 @@ class Circuit:
         :param qubit_index2: Index of the second qubit.
         :type qubit_index2: int
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
         self._ensure_circuit_initialized()
-        self._validate_qubit_index(qubit_index1, "qubit_index1")
-        self._validate_qubit_index(qubit_index2, "qubit_index2")
+        self._validate_distinct_qubits(
+            (qubit_index1, "qubit_index1"),
+            (qubit_index2, "qubit_index2"),
+        )
         self._ir.append("swap", qubit_index1, qubit_index2)
 
     def apply_cswap_gate(
@@ -574,11 +604,14 @@ class Circuit:
         :param target_qubit_index2: Index of the second target qubit.
         :type target_qubit_index2: int
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
         self._ensure_circuit_initialized()
-        self._validate_qubit_index(control_qubit_index, "control_qubit_index")
-        self._validate_qubit_index(target_qubit_index1, "target_qubit_index1")
-        self._validate_qubit_index(target_qubit_index2, "target_qubit_index2")
+        self._validate_distinct_qubits(
+            (control_qubit_index, "control_qubit_index"),
+            (target_qubit_index1, "target_qubit_index1"),
+            (target_qubit_index2, "target_qubit_index2"),
+        )
         self._ir.append(
             "cswap", control_qubit_index, target_qubit_index1, target_qubit_index2
         )
@@ -913,7 +946,15 @@ class Circuit:
         :param qubit2: Index of the second qubit containing state |φ⟩.
         :type qubit2: int
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
+        self._ensure_circuit_initialized()
+        self._validate_distinct_qubits(
+            (ancilla_qubit, "ancilla_qubit"),
+            (qubit1, "qubit1"),
+            (qubit2, "qubit2"),
+        )
+
         # Apply Hadamard to ancilla qubit
         self.apply_hadamard_gate(ancilla_qubit)
 
@@ -951,6 +992,7 @@ class Circuit:
             clamped to the range [0.0, 1.0].
         :rtype: float
         :raises RuntimeError: If the circuit has not been initialized.
+        :raises ValueError: If any qubit index is out of range or duplicated.
         """
         # Perform the swap test
         self.swap_test(ancilla_qubit, qubit1, qubit2)

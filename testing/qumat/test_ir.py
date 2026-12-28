@@ -48,6 +48,28 @@ class TestCircuitIR:
         with pytest.raises(ValueError, match="acts on 2 qubit"):
             CircuitIR(num_qubits=2).append("cnot", 0)
 
+    @pytest.mark.parametrize(
+        ("gate_name", "qubits"),
+        [
+            ("cnot", (0, 0)),
+            ("cz", (1, 1)),
+            ("swap", (0, 0)),
+            ("toffoli", (0, 0, 1)),
+            ("toffoli", (0, 1, 0)),
+            ("toffoli", (1, 0, 0)),
+            ("toffoli", (0, 0, 0)),
+            ("cswap", (0, 0, 1)),
+            ("cswap", (0, 1, 0)),
+            ("cswap", (1, 0, 0)),
+            ("cswap", (0, 0, 0)),
+        ],
+    )
+    def test_duplicate_qubits_rejected(self, gate_name, qubits):
+        ir = CircuitIR(num_qubits=3)
+        with pytest.raises(ValueError, match="distinct qubit indices"):
+            ir.append(gate_name, *qubits)
+        assert len(ir) == 0
+
     def test_width_is_declared_or_inferred(self):
         assert CircuitIR(num_qubits=4).width == 4
         assert CircuitIR().width is None
