@@ -92,8 +92,8 @@ class CircuitIR:
     def append(self, name: str, *args: Any) -> Operation:
         """Append a gate; ``args`` are its qubits followed by its parameters.
 
-        :raises ValueError: If ``name`` is not a known gate or the argument
-            count does not match the gate.
+        :raises ValueError: If ``name`` is not a known gate, the argument
+            count does not match the gate, or any qubit index is duplicated.
         """
         if name not in GATE_QUBITS:
             raise ValueError(
@@ -104,7 +104,12 @@ class CircuitIR:
             raise ValueError(
                 f"Gate {name!r} acts on {arity} qubit(s), got {len(args)} argument(s)."
             )
-        operation = Operation(name, tuple(args[:arity]), tuple(args[arity:]))
+        qubits = tuple(args[:arity])
+        if len(set(qubits)) != len(qubits):
+            raise ValueError(
+                f"Gate {name!r} requires distinct qubit indices, got {qubits}."
+            )
+        operation = Operation(name, qubits, tuple(args[arity:]))
         self.operations.append(operation)
         return operation
 
