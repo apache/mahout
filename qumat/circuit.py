@@ -940,6 +940,9 @@ class Circuit:
         This method handles both cases by taking the measurement probability
         closer to 1.
 
+        The swap test gates are removed again afterwards, so the circuit is
+        left unchanged.
+
         :param qubit1: Index of the first qubit containing state |ψ⟩.
         :type qubit1: int
         :param qubit2: Index of the second qubit containing state |φ⟩.
@@ -952,9 +955,14 @@ class Circuit:
         :rtype: float
         :raises RuntimeError: If the circuit has not been initialized.
         """
-        # Perform the swap test
-        self.swap_test(ancilla_qubit, qubit1, qubit2)
-        results = self.execute_circuit()
+        # Perform the swap test, then remove its gates from the circuit
+        operations = self._ir.operations
+        num_operations = len(operations)
+        try:
+            self.swap_test(ancilla_qubit, qubit1, qubit2)
+            results = self.execute_circuit()
+        finally:
+            del operations[num_operations:]
 
         # Calculate the probability of measuring ancilla in |0> state
         prob_zero = self.calculate_prob_zero(results, ancilla_qubit)
