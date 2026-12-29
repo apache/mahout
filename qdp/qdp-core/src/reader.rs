@@ -184,7 +184,8 @@ pub trait StreamingDataReader<T: FloatElem = f64>: DataReader<T> {
     /// Read a chunk of data into the provided buffer.
     ///
     /// Returns the number of elements written to the buffer.
-    /// Returns 0 when no more data is available.
+    /// Returns 0 when no more data is available. Returns an error when a sample is
+    /// waiting but the buffer is too small to hold it.
     ///
     /// The implementation should respect sample boundaries - only complete
     /// samples should be written to avoid splitting samples across chunks.

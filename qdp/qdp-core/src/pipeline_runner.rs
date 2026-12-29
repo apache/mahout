@@ -605,7 +605,7 @@ where
 
     const INITIAL_CHUNK_CAP: usize = 64 * 1024;
     // Buffer must hold at least one complete sample; for amplitude encoding with 17+ qubits
-    // vector_len (2^n) exceeds INITIAL_CHUNK_CAP and read_chunk would return 0 on a valid file.
+    // vector_len (2^n) exceeds INITIAL_CHUNK_CAP and read_chunk would reject the buffer.
     let initial_cap = INITIAL_CHUNK_CAP.max(vector_len);
     let mut buffer = vec![T::default(); initial_cap];
     let written = reader.read_chunk(&mut buffer)?;
