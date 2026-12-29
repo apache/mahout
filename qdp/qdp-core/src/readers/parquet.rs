@@ -660,9 +660,16 @@ impl<T: FloatElem> DataReader<T> for ParquetStreamingReader<T> {
         // Hoist buffer out of the loop to avoid re-allocating 1M elements per iteration.
         let mut buffer = vec![T::default(); 1024 * 1024];
         loop {
-            let written = self.read_chunk(&mut buffer)?;
+            let written = self.fill_buffer(&mut buffer)?;
             if written == 0 {
-                break;
+                match self.sample_size {
+                    // One sample is larger than the buffer: grow it and try again.
+                    Some(sample_size) if self.has_pending_sample() => {
+                        buffer.resize(sample_size, T::default());
+                        continue;
+                    }
+                    _ => break,
+                }
             }
             all_data.extend_from_slice(&buffer[..written]);
             num_samples += written / self.sample_size.unwrap_or(1).max(1);
@@ -684,8 +691,17 @@ impl<T: FloatElem> DataReader<T> for ParquetStreamingReader<T> {
     }
 }
 
-impl<T: FloatElem> StreamingDataReader<T> for ParquetStreamingReader<T> {
-    fn read_chunk(&mut self, buffer: &mut [T]) -> Result<usize> {
+impl<T: FloatElem> ParquetStreamingReader<T> {
+    /// Whether a decoded sample of known size is waiting to be written.
+    fn has_pending_sample(&self) -> bool {
+        self.sample_size.is_some()
+            && (self.deferred_null_rows > 0 || self.leftover_cursor < self.leftover_data.len())
+    }
+
+    /// Write as many whole samples into `buffer` as fit and return the element
+    /// count. Returns 0 at the end of the file, and also when `buffer` is smaller
+    /// than one sample; `has_pending_sample` is true only in the second case.
+    fn fill_buffer(&mut self, buffer: &mut [T]) -> Result<usize> {
         let mut written = 0;
         let buf_cap = buffer.len();
         let calc_limit = |ss: usize| -> usize {
@@ -699,7 +715,9 @@ impl<T: FloatElem> StreamingDataReader<T> for ParquetStreamingReader<T> {
         written += self.drain_deferred(buffer, written, limit);
         written += self.drain_leftover(buffer, written, limit);
 
-        while written < limit {
+        // A zero limit means no sample fits. Still decode one batch, so that a waiting
+        // sample can be told apart from the end of the file.
+        while written < limit || (limit == 0 && !self.has_pending_sample()) {
             match self.reader.next() {
                 Some(Ok(batch)) => {
                     if batch.num_columns() == 0 {
@@ -901,6 +919,22 @@ impl<T: FloatElem> StreamingDataReader<T> for ParquetStreamingReader<T> {
 
         Ok(written)
     }
+}
+
+impl<T: FloatElem> StreamingDataReader<T> for ParquetStreamingReader<T> {
+    fn read_chunk(&mut self, buffer: &mut [T]) -> Result<usize> {
+        let written = self.fill_buffer(buffer)?;
+        match self.sample_size {
+            Some(sample_size) if written == 0 && self.has_pending_sample() => {
+                Err(MahoutError::InvalidInput(format!(
+                    "Buffer of {} elements is too small for one sample of {} elements",
+                    buffer.len(),
+                    sample_size
+                )))
+            }
+            _ => Ok(written),
+        }
+    }
 
     fn total_rows(&self) -> usize {
         self.total_rows
@@ -915,7 +949,8 @@ impl<T: FloatElem> StreamingDataReader<T> for ParquetStreamingReader<T> {
 mod tests {
     use super::*;
     use arrow::array::{
-        ArrayRef, FixedSizeListBuilder, Float64Builder, Int32Array, ListBuilder, RecordBatch,
+        ArrayRef, FixedSizeListBuilder, Float64Array, Float64Builder, Int32Array, ListBuilder,
+        RecordBatch,
     };
     use arrow::datatypes::{DataType, Field, Schema};
     use parquet::arrow::ArrowWriter;
@@ -1765,5 +1800,115 @@ mod tests {
         let mut buffer = vec![0.0_f64; 16];
         let err = reader.read_chunk(&mut buffer).unwrap_err().to_string();
         assert!(err.contains("every row is null"), "unexpected error: {err}");
+    }
+
+    fn write_f64_parquet(array: ArrayRef) -> TempTestFile {
+        let field = Field::new("data", array.data_type().clone(), true);
+        write_test_parquet(Arc::new(Schema::new(vec![field])), vec![array])
+    }
+
+    fn fixed_size_list(values: &[f64], width: i32) -> ArrayRef {
+        let mut builder = FixedSizeListBuilder::new(Float64Builder::new(), width);
+        for row in values.chunks(width as usize) {
+            builder.values().append_slice(row);
+            builder.append(true);
+        }
+        Arc::new(builder.finish())
+    }
+
+    fn assert_buffer_too_small(result: Result<usize>) {
+        let err = result.unwrap_err();
+        assert!(
+            matches!(&err, MahoutError::InvalidInput(msg) if msg.contains("too small")),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_parquet_streaming_reader_read_batch_sample_larger_than_buffer() {
+        // One 21-qubit sample: twice the initial 2^20-element buffer of read_batch.
+        const WIDTH: usize = 1 << 21;
+        let mut values = vec![1.0_f64; WIDTH];
+        values[WIDTH - 1] = 2.0;
+        let file = write_f64_parquet(fixed_size_list(&values, WIDTH as i32));
+
+        let mut reader =
+            ParquetStreamingReader::<f64>::new(file.path(), None, NullHandling::FillZero).unwrap();
+        let (data, num_samples, sample_size) = reader.read_batch().unwrap();
+        assert_eq!((num_samples, sample_size), (1, WIDTH));
+        assert!(data == values, "read_batch changed the values");
+    }
+
+    fn check_small_buffer_keeps_samples<T: FloatElem + From<f32> + PartialEq + std::fmt::Debug>() {
+        let rows: [&[f64]; 3] = [&[1.0, 2.0, 3.0], &[4.0, 5.0, 6.0], &[7.0, 8.0, 9.0]];
+        let list = write_nullable_list_parquet(&rows.map(Some));
+        let fixed = write_f64_parquet(fixed_size_list(&rows.concat(), 3));
+        let expected: Vec<T> = (1..=9u8).map(|v| T::from(f32::from(v))).collect();
+
+        for file in [&list, &fixed] {
+            // batch_size=1: the last two samples are still in the file, not in
+            // `leftover_data`, when the small buffer is passed.
+            for batch_size in [1, 2, 3] {
+                let mut reader = ParquetStreamingReader::<T>::new(
+                    file.path(),
+                    Some(batch_size),
+                    NullHandling::FillZero,
+                )
+                .unwrap();
+                let mut buffer = vec![T::default(); 3];
+                let mut data = Vec::new();
+                for _ in 0..3 {
+                    // An error consumes nothing, so it repeats and a retry can succeed.
+                    assert_buffer_too_small(reader.read_chunk(&mut buffer[..2]));
+                    assert_buffer_too_small(reader.read_chunk(&mut []));
+                    assert_eq!(reader.read_chunk(&mut buffer).unwrap(), 3);
+                    data.extend_from_slice(&buffer);
+                }
+                assert_eq!(data, expected);
+                // At the end of the file every buffer size gives 0.
+                assert_eq!(reader.read_chunk(&mut buffer[..2]).unwrap(), 0);
+                assert_eq!(reader.read_chunk(&mut buffer).unwrap(), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn test_parquet_streaming_reader_small_buffer_errors_f64() {
+        check_small_buffer_keeps_samples::<f64>();
+    }
+
+    #[test]
+    fn test_parquet_streaming_reader_small_buffer_errors_f32() {
+        check_small_buffer_keeps_samples::<f32>();
+    }
+
+    #[test]
+    fn test_parquet_streaming_reader_small_buffer_with_leading_null_rows() {
+        // The null rows are deferred until [1,2] in the second batch fixes the width.
+        let file = write_nullable_list_parquet(&[None, None, None, Some(&[1.0, 2.0])]);
+        let mut reader =
+            ParquetStreamingReader::<f64>::new(file.path(), Some(2), NullHandling::FillZero)
+                .unwrap();
+
+        assert_buffer_too_small(reader.read_chunk(&mut [0.0]));
+        let mut buffer = [9.0_f64; 8];
+        assert_eq!(reader.read_chunk(&mut buffer).unwrap(), 8);
+        assert_eq!(buffer, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0]);
+        assert_eq!(reader.read_chunk(&mut buffer[..1]).unwrap(), 0);
+    }
+
+    #[test]
+    fn test_parquet_streaming_reader_scalar_needs_one_element_buffer() {
+        let file = write_f64_parquet(Arc::new(Float64Array::from(vec![1.0, 2.0])));
+        let mut reader =
+            ParquetStreamingReader::<f64>::new(file.path(), None, NullHandling::FillZero).unwrap();
+
+        assert_buffer_too_small(reader.read_chunk(&mut []));
+        let mut buffer = [0.0_f64; 1];
+        for expected in [1.0, 2.0] {
+            assert_eq!(reader.read_chunk(&mut buffer).unwrap(), 1);
+            assert_eq!(buffer, [expected]);
+        }
+        assert_eq!(reader.read_chunk(&mut []).unwrap(), 0);
     }
 }
