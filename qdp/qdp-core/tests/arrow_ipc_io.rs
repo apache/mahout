@@ -14,10 +14,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use arrow::array::{FixedSizeListArray, Float64Array};
+use arrow::array::{
+    Array, ArrayRef, FixedSizeListArray, FixedSizeListBuilder, Float32Array, Float32Builder,
+    Float64Array, Int32Builder, ListBuilder,
+};
 use arrow::datatypes::{DataType, Field, Schema};
 use arrow::ipc::writer::FileWriter as ArrowFileWriter;
 use qdp_core::io::read_arrow_ipc_batch;
+use qdp_core::reader::{DataReader, NullHandling};
+use qdp_core::readers::ArrowIPCReader;
+use qdp_core::{MahoutError, Result};
 use std::fs::{self, File};
 use std::sync::Arc;
 
@@ -223,4 +229,136 @@ fn test_arrow_ipc_large_batch() {
 
     // Cleanup
     fs::remove_file(temp_path).unwrap();
+}
+
+/// Writes `array` as the only column of an Arrow IPC file, reads it back and removes the file.
+fn round_trip(
+    name: &str,
+    array: ArrayRef,
+    null_handling: NullHandling,
+) -> Result<(Vec<f64>, usize, usize)> {
+    let path = std::env::temp_dir().join(format!(
+        "mahout_arrow_ipc_{}_{}.arrow",
+        name,
+        std::process::id()
+    ));
+    let schema = Arc::new(Schema::new(vec![Field::new(
+        "data",
+        array.data_type().clone(),
+        true,
+    )]));
+    let batch = arrow::record_batch::RecordBatch::try_new(schema.clone(), vec![array]).unwrap();
+    let mut writer = ArrowFileWriter::try_new(File::create(&path).unwrap(), &schema).unwrap();
+    writer.write(&batch).unwrap();
+    writer.finish().unwrap();
+
+    let result = ArrowIPCReader::new(&path, null_handling)
+        .unwrap()
+        .read_batch();
+    fs::remove_file(&path).unwrap();
+    result
+}
+
+#[test]
+fn test_arrow_ipc_float32_fixed_size_list() {
+    // 0.1 is not exact in binary, so this also checks that the f32 value is widened unchanged.
+    let values = Float32Array::from(vec![0.1_f32, -2.5, f32::MAX, 4.0]);
+    let field = Arc::new(Field::new("item", DataType::Float32, false));
+    let array = Arc::new(FixedSizeListArray::new(field, 2, Arc::new(values), None));
+
+    let (data, samples, size) = round_trip("f32_fixed", array, NullHandling::Reject).unwrap();
+
+    assert_eq!(data, vec![0.1_f32 as f64, -2.5, f32::MAX as f64, 4.0]);
+    assert_eq!((samples, size), (2, 2));
+}
+
+#[test]
+fn test_arrow_ipc_float32_list() {
+    let mut builder = ListBuilder::new(Float32Builder::new());
+    for row in [[0.1_f32, -2.5], [f32::MAX, 4.0]] {
+        builder.values().append_slice(&row);
+        builder.append(true);
+    }
+
+    let array = Arc::new(builder.finish());
+    let (data, samples, size) = round_trip("f32_list", array, NullHandling::Reject).unwrap();
+
+    assert_eq!(data, vec![0.1_f32 as f64, -2.5, f32::MAX as f64, 4.0]);
+    assert_eq!((samples, size), (2, 2));
+}
+
+#[test]
+fn test_arrow_ipc_float32_null_values() {
+    // [[1, null], [3, 4]]
+    let mut fixed = FixedSizeListBuilder::new(Float32Builder::new(), 2);
+    let mut list = ListBuilder::new(Float32Builder::new());
+    for row in [[Some(1.0_f32), None], [Some(3.0), Some(4.0)]] {
+        for value in row {
+            fixed.values().append_option(value);
+            list.values().append_option(value);
+        }
+        fixed.append(true);
+        list.append(true);
+    }
+    let arrays: [(&str, ArrayRef); 2] = [
+        ("f32_fixed_nulls", Arc::new(fixed.finish())),
+        ("f32_list_nulls", Arc::new(list.finish())),
+    ];
+
+    for (name, array) in arrays {
+        let (data, samples, size) =
+            round_trip(name, array.clone(), NullHandling::FillZero).unwrap();
+        assert_eq!(data, vec![1.0, 0.0, 3.0, 4.0], "{name}");
+        assert_eq!((samples, size), (2, 2), "{name}");
+
+        let err = round_trip(name, array, NullHandling::Reject).unwrap_err();
+        assert!(err.to_string().contains("Null value"), "{name}: {err}");
+    }
+}
+
+#[test]
+fn test_arrow_ipc_float32_list_null_rows() {
+    // [null, [1, 2], null, [3, null]]
+    let mut builder = ListBuilder::new(Float32Builder::new());
+    builder.append(false);
+    builder.values().append_slice(&[1.0, 2.0]);
+    builder.append(true);
+    builder.append(false);
+    builder.values().append_value(3.0);
+    builder.values().append_null();
+    builder.append(true);
+    let array: ArrayRef = Arc::new(builder.finish());
+
+    let (data, samples, size) =
+        round_trip("f32_null_rows", array.clone(), NullHandling::FillZero).unwrap();
+    assert_eq!(data, vec![0.0, 0.0, 1.0, 2.0, 0.0, 0.0, 3.0, 0.0]);
+    assert_eq!((samples, size), (4, 2));
+
+    let err = round_trip("f32_null_rows", array, NullHandling::Reject).unwrap_err();
+    assert!(err.to_string().contains("Null outer row"), "{err}");
+}
+
+#[test]
+fn test_arrow_ipc_unsupported_value_type_names_the_type() {
+    let mut fixed = FixedSizeListBuilder::new(Int32Builder::new(), 2);
+    let mut list = ListBuilder::new(Int32Builder::new());
+    let mut list_null_row = ListBuilder::new(Int32Builder::new());
+    fixed.values().append_slice(&[1, 2]);
+    fixed.append(true);
+    list.values().append_slice(&[1, 2]);
+    list.append(true);
+    list_null_row.values().append_slice(&[1, 2]);
+    list_null_row.append(true);
+    list_null_row.append(false);
+    let arrays: [(&str, ArrayRef); 3] = [
+        ("i32_fixed", Arc::new(fixed.finish())),
+        ("i32_list", Arc::new(list.finish())),
+        ("i32_list_null_row", Arc::new(list_null_row.finish())),
+    ];
+
+    for (name, array) in arrays {
+        let err = round_trip(name, array, NullHandling::FillZero).unwrap_err();
+        assert!(matches!(err, MahoutError::InvalidInput(_)), "{name}: {err}");
+        assert!(err.to_string().contains("got Int32"), "{name}: {err}");
+    }
 }

@@ -163,9 +163,10 @@ fn fixed_size_list_flat_values(arr: &FixedSizeListArray) -> ArrayRef {
 /// Cast `array` to `P::DATA_TYPE` if needed, then append all values to `output`.
 ///
 /// Same dtype → zero-copy extend from the Arrow buffer.
-/// Cross dtype (f64→f32) → `arrow::compute::cast` once, then extend.
+/// Cross dtype → `arrow::compute::cast` once, then extend.
+///   - f32→f64: exact.
 ///   - f64→f32: values outside f32 range become ±Inf; NaN preserved.
-fn extend_floats<P: ArrowPrimitiveType>(
+pub(super) fn extend_floats<P: ArrowPrimitiveType>(
     output: &mut Vec<P::Native>,
     array: &dyn Array,
     null_handling: NullHandling,
