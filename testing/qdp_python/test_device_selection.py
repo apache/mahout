@@ -73,10 +73,131 @@ class TestLoaderDeviceSelection:
         assert _sample_dim(3, "basis") == 1
         assert _sample_dim(3, "angle") == 3
         assert _sample_dim(3, "iqp-z") == 3
+        assert _sample_dim(3, "phase") == 3
         assert _sample_dim(3, "iqp") == 6
         assert _sample_dim(3, "amplitude") == 8
         assert _build_sample(4, 0, "iqp") == []
         assert _build_sample(4, 0, "iqp-z") == []
+        assert _build_sample(4, 0, "phase") == []
+
+    def test_build_sample_phase_matches_angle_distribution(self):
+        import math
+
+        from qumat.qdp import loader as loader_mod
+
+        _build_sample = getattr(loader_mod, "_build_sample")
+
+        sample0 = _build_sample(0, 4, "phase")
+        sample1 = _build_sample(1, 4, "phase")
+        assert sample0 == pytest.approx([0.0, math.pi / 2, math.pi, 3 * math.pi / 2])
+        assert sample1 == pytest.approx([math.pi / 2, math.pi, 3 * math.pi / 2, 0.0])
+        assert _build_sample(5, 1, "basis", num_qubits=3) == [5.0]
+        assert _build_sample(11, 1, "basis", num_qubits=3) == [3.0]
+        assert _build_sample(5, 8, "basis") == [5.0]
+        assert _build_sample(4, 0, "amplitude") == []
+        assert _build_sample(4, 0, "basis", num_qubits=3) == []
+
+    @staticmethod
+    def _patch_cpu_triton_amd(monkeypatch: pytest.MonkeyPatch) -> None:
+        from qumat.qdp.triton_amd import TritonAmdEngine
+
+        monkeypatch.setattr(TritonAmdEngine, "check_runtime", lambda self: None)
+        monkeypatch.setattr(TritonAmdEngine, "_device", lambda self: "cpu")
+
+    def test_amd_synthetic_loader_phase_encoding(self, monkeypatch):
+        """AMD synthetic loader generates qubit-sized phase angles for ``phase``."""
+        from qumat.qdp.loader import QuantumDataLoader
+
+        self._patch_cpu_triton_amd(monkeypatch)
+        loader = (
+            QuantumDataLoader(device_id=0)
+            .device("amd")
+            .qubits(4)
+            .encoding("phase")
+            .batches(2, size=3)
+            .seed(0)
+            .source_synthetic()
+        )
+        batches = list(loader)
+        assert len(batches) == 2
+        for qt in batches:
+            state = torch.from_dlpack(qt)
+            assert state.shape == (3, 16)
+            assert state.dtype == torch.complex64
+            norms = (state.abs() ** 2).sum(dim=1)
+            assert torch.allclose(norms, torch.ones(3), atol=1e-5)
+
+        # Verify sample 0 (seed=0, phases=[0, pi/2, pi, 3*pi/2]) matches exact phase state.
+        import math
+
+        state0 = torch.from_dlpack(batches[0])[0]
+        phases0 = torch.tensor(
+            [0.0, math.pi / 2, math.pi, 3 * math.pi / 2], dtype=torch.float32
+        )
+        bits = (
+            (torch.arange(16, dtype=torch.int64).unsqueeze(1) >> torch.arange(4)) & 1
+        ).to(torch.float32)
+        phi = bits @ phases0
+        expected0 = torch.complex(torch.cos(phi), torch.sin(phi)) / math.sqrt(16)
+        assert torch.allclose(state0, expected0, atol=1e-5)
+
+    def test_amd_synthetic_loader_basis_cycles_state_space(self, monkeypatch):
+        """AMD synthetic ``basis`` samples mask against 2**num_qubits, not sample_size."""
+        from qumat.qdp.loader import QuantumDataLoader
+
+        self._patch_cpu_triton_amd(monkeypatch)
+        loader = (
+            QuantumDataLoader(device_id=0)
+            .device("amd")
+            .qubits(3)
+            .encoding("basis")
+            .batches(2, size=4)
+            .seed(0)
+            .source_synthetic()
+        )
+        batches = [torch.from_dlpack(qt) for qt in loader]
+        assert batches[0].abs().argmax(dim=1).tolist() == [0, 1, 2, 3]
+        assert batches[1].abs().argmax(dim=1).tolist() == [4, 5, 6, 7]
+
+        wrapped = list(
+            QuantumDataLoader(device_id=0)
+            .device("amd")
+            .qubits(3)
+            .encoding("basis")
+            .batches(1, size=4)
+            .seed(6)
+            .source_synthetic()
+        )
+        assert torch.from_dlpack(wrapped[0]).abs().argmax(dim=1).tolist() == [
+            6,
+            7,
+            0,
+            1,
+        ]
+
+    @pytest.mark.parametrize(
+        "encoding", ["amplitude", "angle", "basis", "iqp", "iqp-z", "phase"]
+    )
+    def test_amd_synthetic_loader_wraps_u64_max_seed(self, monkeypatch, encoding: str):
+        """Valid u64 seeds near 2**64 - 1 wrap modulo 2**64 like Rust u64::wrapping_add."""
+        from qumat.qdp.loader import QuantumDataLoader
+
+        self._patch_cpu_triton_amd(monkeypatch)
+        loader = (
+            QuantumDataLoader(device_id=0)
+            .device("amd")
+            .qubits(3)
+            .encoding(encoding)
+            .batches(1, size=3)
+            .seed(2**64 - 1)
+            .source_synthetic()
+        )
+        batches = list(loader)
+        assert len(batches) == 1
+        state = torch.from_dlpack(batches[0])
+        assert state.shape == (3, 8)
+        if encoding == "basis":
+            assert state.abs().argmax(dim=1).tolist() == [7, 0, 1]
 
     def test_cuda_backend_without_qdp_raises(self, monkeypatch):
         """The default ``cuda`` backend raises when _qdp is unavailable."""

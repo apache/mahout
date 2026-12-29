@@ -196,29 +196,43 @@ def _validate_loader_args(
             )
 
 
-def _build_sample(seed: int, vector_len: int, encoding_method: str) -> list[float]:
+def _build_sample(
+    seed: int,
+    vector_len: int,
+    encoding_method: str,
+    *,
+    num_qubits: int | None = None,
+) -> list[float]:
     """Build a single deterministic sample vector for the given encoding method.
 
-    Supports amplitude, angle, basis, iqp, and iqp-z.
+    Supports amplitude, angle, basis, iqp, iqp-z, and phase, matching the
+    Rust synthetic producer in ``qdp-core/src/pipeline_runner.rs``.
     """
     import numpy as np
 
+    if vector_len <= 0:
+        return []
+
+    wrapped_seed = seed & _U64_MAX
+    seed_u64 = np.uint64(wrapped_seed)
+
     if encoding_method == "basis":
-        mask = np.uint64(vector_len - 1)
-        idx = np.uint64(seed) & mask
-        return [float(idx)]
-    if encoding_method in ("angle", "iqp", "iqp-z"):
-        if vector_len == 0:
+        # Mask against the 2**num_qubits state space rather than sample width 1.
+        state_space_size = 1 << num_qubits if num_qubits is not None else vector_len
+        if state_space_size <= 0:
             return []
+        mask = (state_space_size - 1) & _U64_MAX
+        return [float(wrapped_seed & mask)]
+    if encoding_method in ("angle", "iqp", "iqp-z", "phase"):
         scale = (2.0 * math.pi) / vector_len
         idx = np.arange(vector_len, dtype=np.uint64)
-        mixed = (idx + np.uint64(seed)) % np.uint64(vector_len)
+        mixed = (idx + seed_u64) % np.uint64(vector_len)
         return (mixed.astype(np.float64) * scale).tolist()
     # amplitude
     mask = np.uint64(vector_len - 1)
     scale = 1.0 / vector_len
     idx = np.arange(vector_len, dtype=np.uint64)
-    mixed = (idx + np.uint64(seed)) & mask
+    mixed = (idx + seed_u64) & mask
     return (mixed.astype(np.float64) * scale).tolist()
 
 
@@ -226,7 +240,7 @@ def _sample_dim(num_qubits: int, encoding_method: str) -> int:
     """Return the synthetic sample dimension for the selected encoding."""
     if encoding_method == "basis":
         return 1
-    if encoding_method in ("angle", "iqp-z"):
+    if encoding_method in ("angle", "iqp-z", "phase"):
         return num_qubits
     if encoding_method == "iqp":
         return num_qubits + num_qubits * (num_qubits - 1) // 2
@@ -681,12 +695,16 @@ class QuantumDataLoader:
         sample_size = _sample_dim(num_qubits, encoding_method)
 
         for batch_idx in range(self._total_batches):
-            base = batch_idx * batch_size
-            samples = []
-            for i in range(batch_size):
-                samples.append(
-                    _build_sample(base + i + seed, sample_size, encoding_method)
+            base = (seed + batch_idx * batch_size) & _U64_MAX
+            samples = [
+                _build_sample(
+                    (base + i) & _U64_MAX,
+                    sample_size,
+                    encoding_method,
+                    num_qubits=num_qubits,
                 )
+                for i in range(batch_size)
+            ]
             batch_np = np.stack(samples)
             batch_tensor = torch.tensor(batch_np, dtype=torch.float64)
             yield encode_fn(batch_tensor, num_qubits, encoding_method)
