@@ -83,7 +83,11 @@ def _state_to_numpy(state: Any, num_qubits: int) -> Any:
     norm = float(np.linalg.norm(array))
     if not np.isclose(norm, 1.0, atol=1e-6):
         raise ValueError(f"state vector must be normalized, got norm {norm:.6g}")
-    return array
+    # Renormalize in complex128 so single-precision inputs (e.g., from
+    # Encoder's default precision="float32") and states within Qumat's
+    # tolerance satisfy stricter backend checks such as Qiskit's (1e-10),
+    # and always return an independent array rather than aliasing the caller's.
+    return array / norm
 
 
 #: Circuit backends ``Circuit`` can run on. ``"qdp"`` is Mahout's own GPU

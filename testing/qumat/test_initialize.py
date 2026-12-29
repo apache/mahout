@@ -145,3 +145,107 @@ def test_initialize_uses_one_bit_order_on_every_backend(backend_name):
     shots = _shots(backend_name)
     assert qc.execute_circuit() == {"01": shots}
     assert abs(np.asarray(qc.get_final_state_vector())[1]) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("backend_name", STATE_BACKENDS)
+@pytest.mark.parametrize("dtype", [np.float32, np.complex64])
+def test_initialize_accepts_float32_and_complex64_states(backend_name, dtype):
+    """Single-precision states (such as Encoder's default precision='float32')
+    have float64 norm rounding around 1e-7; every backend must accept them."""
+    raw = np.array([1.0, 2.0, 3.0, 4.0], dtype=np.float32)
+    if dtype is np.complex64:
+        raw = raw + 1j * np.array([0.5, -0.5, 1.5, -1.0], dtype=np.float32)
+    state = (raw / np.linalg.norm(raw)).astype(dtype)
+
+    qc = Circuit(get_backend_config(backend_name))
+    qc.create_empty_circuit(num_qubits=2)
+    qc.initialize(state)
+
+    assert qc.circuit is not None
+    assert isinstance(qc.circuit.initial_state, np.ndarray)
+    assert qc.circuit.initial_state.dtype == np.complex128
+    assert np.linalg.norm(qc.circuit.initial_state) == pytest.approx(1.0, abs=1e-12)
+    assert qc.to_native() is not None
+    _assert_same_state(qc.get_final_state_vector(), state.astype(np.complex128))
+    results = qc.execute_circuit()
+    assert sum(results.values()) == _shots(backend_name)
+
+
+@pytest.mark.parametrize("backend_name", STATE_BACKENDS)
+def test_initialize_accepts_complex64_dlpack_tensor(backend_name):
+    """A QDP-shaped [1, 2**n] complex64 DLPack tensor works across backends."""
+    torch = pytest.importorskip("torch")
+    data = torch.tensor([1.0, 2.0, 3.0, 4.0], dtype=torch.float32)
+    encoded = (data / torch.linalg.vector_norm(data)).to(torch.complex64).reshape(1, 4)
+
+    qc = Circuit(get_backend_config(backend_name))
+    qc.create_empty_circuit(num_qubits=2)
+    qc.initialize(encoded)
+
+    expected = np.array([1.0, 2.0, 3.0, 4.0], dtype=np.complex128)
+    expected /= np.linalg.norm(expected)
+    _assert_same_state(qc.get_final_state_vector(), expected)
+    assert sum(qc.execute_circuit().values()) == _shots(backend_name)
+
+
+@pytest.mark.parametrize("backend_name", STATE_BACKENDS)
+def test_initialize_accepts_state_within_norm_tolerance(backend_name):
+    """Any state accepted by initialize() within Qumat's norm tolerance must
+    translate and execute without failing backend-specific norm checks."""
+    state = np.array([1.0 + 5e-7, 0.0, 0.0, 0.0], dtype=np.complex128)
+
+    qc = Circuit(get_backend_config(backend_name))
+    qc.create_empty_circuit(num_qubits=2)
+    qc.initialize(state)
+
+    _assert_same_state(qc.get_final_state_vector(), [1.0, 0.0, 0.0, 0.0])
+    assert qc.execute_circuit() == {"00": _shots(backend_name)}
+
+
+@pytest.mark.parametrize("backend_name", STATE_BACKENDS)
+def test_load_data_with_float32_encoder(backend_name):
+    """Circuit.load_data() works when the encoder outputs float32/complex64 states."""
+
+    class _Float32Encoder:
+        device = "cuda"
+        device_id = 0
+
+        def encode(self, data, num_qubits, encoding_method="amplitude"):
+            vec = np.asarray(data, dtype=np.float32).reshape(-1)
+            return (vec / np.linalg.norm(vec)).astype(np.complex64).reshape(1, -1)
+
+    qc = Circuit(backend=backend_name, encoder=_Float32Encoder(), shots=100)
+    qc.create_empty_circuit(num_qubits=2)
+    qc.load_data([1.0, 2.0, 3.0, 4.0], encoding_method="amplitude")
+
+    expected = np.array([1.0, 2.0, 3.0, 4.0], dtype=np.complex128)
+    expected /= np.linalg.norm(expected)
+    _assert_same_state(qc.get_final_state_vector(), expected)
+    assert sum(qc.execute_circuit().values()) == 100
+
+
+@pytest.mark.parametrize(
+    "bad_state",
+    [
+        [0.0, 0.0],
+        [1.0 + 1e-3, 0.0],
+        [float("nan"), 0.0],
+        [float("inf"), 0.0],
+    ],
+)
+def test_initialize_rejects_unnormalized_or_non_finite_vectors(bad_state):
+    qc = Circuit(get_backend_config("qiskit"))
+    qc.create_empty_circuit(num_qubits=1)
+    with pytest.raises(ValueError, match="normalized"):
+        qc.initialize(bad_state)
+
+
+def test_initialize_does_not_alias_caller_array():
+    state = np.array([0.0, 1.0], dtype=np.complex128)
+    qc = Circuit(get_backend_config("qiskit"))
+    qc.create_empty_circuit(num_qubits=1)
+    qc.initialize(state)
+
+    state[:] = [1.0, 0.0]
+
+    _assert_same_state(qc.get_final_state_vector(), [0.0, 1.0])
