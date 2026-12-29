@@ -137,6 +137,33 @@ class TestOverlapMeasurement:
         assert overlap2 > 0.95
         assert abs(overlap1 - overlap2) < 0.05
 
+    def test_measure_overlap_leaves_circuit_unchanged(self, backend_name):
+        """Test that repeated calls agree and the circuit still runs as before."""
+        qumat = Circuit(get_backend_config(backend_name))
+        qumat.create_empty_circuit(num_qubits=3)
+        qumat.apply_pauli_x_gate(2)
+        circuit = qumat.circuit
+        assert circuit is not None
+        operations = list(circuit)
+        before = qumat.execute_circuit()
+
+        for _ in range(3):
+            assert qumat.measure_overlap(qubit1=1, qubit2=2) < 0.05
+
+        assert list(circuit) == operations
+        assert qumat.execute_circuit() == before
+
+    def test_failed_measure_overlap_leaves_circuit_unchanged(self, backend_name):
+        """Test that the gates are also removed if the circuit cannot be run."""
+        qumat = Circuit(get_backend_config(backend_name))
+        qumat.create_empty_circuit(num_qubits=3)
+        qumat.apply_rx_gate(1, "theta")
+
+        with pytest.raises(ValueError, match="unbound parameters"):
+            qumat.measure_overlap(qubit1=1, qubit2=2)
+        assert qumat.circuit is not None
+        assert len(qumat.circuit) == 1
+
 
 class TestOverlapMeasurementConsistency:
     """Test class for consistency checks across all backends."""
