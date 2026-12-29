@@ -19,15 +19,18 @@
 use std::fs::File;
 use std::path::Path;
 
-use arrow::array::{Array, FixedSizeListArray, Float64Array, ListArray};
-use arrow::datatypes::DataType;
+use arrow::array::{Array, FixedSizeListArray, ListArray};
+use arrow::datatypes::{DataType, Float64Type};
 use arrow::ipc::reader::FileReader as ArrowFileReader;
 
 use crate::error::{MahoutError, Result};
-use crate::reader::{DataReader, NullHandling, handle_float64_nulls};
+use crate::reader::{DataReader, NullHandling};
+use crate::readers::parquet::extend_floats;
 use crate::readers::{all_null_list_error, zero_width_list_error};
 
-/// Reader for Arrow IPC files containing FixedSizeList<Float64> or List<Float64> columns.
+/// Reader for Arrow IPC files containing FixedSizeList or List columns of Float32 or Float64.
+///
+/// Float32 values are cast to f64, which is exact.
 pub struct ArrowIPCReader {
     path: std::path::PathBuf,
     read: bool,
@@ -135,13 +138,11 @@ impl DataReader for ArrowIPCReader {
                         all_data.reserve(new_capacity);
                     }
 
-                    let values = list_array.values();
-                    let float_array = values
-                        .as_any()
-                        .downcast_ref::<Float64Array>()
-                        .ok_or_else(|| MahoutError::Io("Values must be Float64".to_string()))?;
-
-                    handle_float64_nulls(&mut all_data, float_array, self.null_handling)?;
+                    extend_floats::<Float64Type>(
+                        &mut all_data,
+                        list_array.values().as_ref(),
+                        self.null_handling,
+                    )?;
 
                     num_samples += list_array.len();
                 }
@@ -197,12 +198,11 @@ impl DataReader for ArrowIPCReader {
 
                     // Phase 2: collect data, handling null outer rows per NullHandling policy.
                     if list_array.null_count() == 0 {
-                        let values = list_array.values();
-                        let float_array = values
-                            .as_any()
-                            .downcast_ref::<Float64Array>()
-                            .ok_or_else(|| MahoutError::Io("Values must be Float64".to_string()))?;
-                        handle_float64_nulls(&mut all_data, float_array, self.null_handling)?;
+                        extend_floats::<Float64Type>(
+                            &mut all_data,
+                            list_array.values().as_ref(),
+                            self.null_handling,
+                        )?;
                         num_samples += list_array.len();
                     } else {
                         for i in 0..list_array.len() {
@@ -225,16 +225,9 @@ impl DataReader for ArrowIPCReader {
                                     },
                                 }
                             } else {
-                                let value_array = list_array.value(i);
-                                let float_array = value_array
-                                    .as_any()
-                                    .downcast_ref::<Float64Array>()
-                                    .ok_or_else(|| {
-                                        MahoutError::Io("List values must be Float64".to_string())
-                                    })?;
-                                handle_float64_nulls(
+                                extend_floats::<Float64Type>(
                                     &mut all_data,
-                                    float_array,
+                                    list_array.value(i).as_ref(),
                                     self.null_handling,
                                 )?;
                                 num_samples += 1;
@@ -245,7 +238,7 @@ impl DataReader for ArrowIPCReader {
 
                 _ => {
                     return Err(MahoutError::Io(format!(
-                        "Expected FixedSizeList<Float64> or List<Float64>, got {:?}",
+                        "Expected FixedSizeList or List of Float32 or Float64, got {:?}",
                         column.data_type()
                     )));
                 }

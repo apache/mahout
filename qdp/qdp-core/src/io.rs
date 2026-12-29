@@ -232,7 +232,8 @@ pub fn read_parquet_batch<P: AsRef<Path>>(path: P) -> Result<(Vec<f64>, usize, u
 
 /// Reads batch data from an Arrow IPC file.
 ///
-/// Supports `FixedSizeList<Float64>` and `List<Float64>` column formats.
+/// Supports `FixedSizeList` and `List` columns of `Float32` or `Float64`.
+/// `Float32` values are cast to `f64`.
 /// Returns flattened data suitable for batch encoding.
 ///
 /// # Returns
