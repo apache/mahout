@@ -47,7 +47,14 @@ def _loader(encoding: str, num_qubits: int) -> QuantumDataLoader:
 
 @pytest.mark.parametrize(
     ("encoding", "num_qubits"),
-    [("amplitude", 3), ("angle", 3), ("basis", 2), ("iqp", 3), ("iqp-z", 3)],
+    [
+        ("amplitude", 3),
+        ("angle", 3),
+        ("basis", 2),
+        ("iqp", 3),
+        ("iqp-z", 3),
+        ("phase", 3),
+    ],
 )
 def test_loader_synthetic_yields_device_tensors(encoding: str, num_qubits: int) -> None:
     batches = list(_loader(encoding, num_qubits).source_synthetic())
