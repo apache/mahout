@@ -40,11 +40,14 @@ setup-test-python:
 install-llvm-cov:
 	@cargo llvm-cov --version >/dev/null 2>&1 || (echo "[INFO] Installing cargo-llvm-cov..." && cargo install cargo-llvm-cov)
 
-test_rust: install-llvm-cov
+# Only require cargo-llvm-cov when the Rust tests will actually run, so that
+# "make tests" still works on machines without a Rust toolchain.
 ifeq ($(HAS_NVCC),yes)
+test_rust: install-llvm-cov
 	cd qdp && cargo llvm-cov test --workspace --exclude qdp-python --html --output-dir target/llvm-cov/html
 	cd qdp && cargo llvm-cov report --summary-only
 else
+test_rust:
 ifeq ($(HAS_NVIDIA),yes)
 	@echo "[SKIP] NVIDIA driver detected but CUDA Toolkit (nvcc) is not on PATH."
 	@echo "       qdp-core integration tests link against libcudart and require"
