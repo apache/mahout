@@ -156,3 +156,87 @@ class TestOverlapMeasurementConsistency:
         for i in range(len(overlaps)):
             for j in range(i + 1, len(overlaps)):
                 assert abs(overlaps[i] - overlaps[j]) < 0.05
+
+
+class TestOverlapEstimate:
+    """Test how the overlap is estimated from the measured counts."""
+
+    @pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+    @pytest.mark.parametrize(
+        ("state", "expected"), [("identical", 1.0), ("orthogonal", 0.0), ("half", 0.5)]
+    )
+    def test_overlap_without_shots_option(self, backend_name, state, expected):
+        """Test that a backend config without shots still gives a real estimate."""
+        backend_config = get_backend_config(backend_name)
+        assert backend_config is not None
+        del backend_config["backend_options"]["shots"]
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=3)
+        if state == "orthogonal":
+            qumat.apply_pauli_x_gate(2)
+        elif state == "half":
+            qumat.apply_hadamard_gate(2)
+
+        # The standard error is at most 0.032, so 0.2 is more than 6 sigma.
+        assert qumat.measure_overlap(1, 2) == pytest.approx(expected, abs=0.2)
+
+    @pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+    @pytest.mark.parametrize(("shots", "expected"), [(None, 1000), (50, 50)])
+    def test_number_of_shots(self, backend_name, shots, expected, monkeypatch):
+        """Test that only a missing shots option is replaced, and only here."""
+        backend_config = get_backend_config(backend_name)
+        assert backend_config is not None
+        del backend_config["backend_options"]["shots"]
+        if shots is not None:
+            backend_config["backend_options"]["shots"] = shots
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=3)
+        used = []
+        calculate_prob_zero = qumat.calculate_prob_zero
+
+        def record_shots(results, ancilla_qubit):
+            used.append(sum(results.values()))
+            return calculate_prob_zero(results, ancilla_qubit)
+
+        monkeypatch.setattr(qumat, "calculate_prob_zero", record_shots)
+        qumat.measure_overlap(1, 2)
+
+        assert used == [expected]
+        assert sum(qumat.execute_circuit().values()) == (shots or 1)
+
+    @pytest.mark.parametrize("backend_name", TESTING_BACKENDS)
+    def test_shots_none_uses_default(self, backend_name, monkeypatch):
+        """Test that shots=None counts as not set and is left in the config."""
+        backend_config = get_backend_config(backend_name)
+        assert backend_config is not None
+        backend_config["backend_options"]["shots"] = None
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=3)
+        used = []
+        calculate_prob_zero = qumat.calculate_prob_zero
+
+        def record_shots(results, ancilla_qubit):
+            used.append(sum(results.values()))
+            return calculate_prob_zero(results, ancilla_qubit)
+
+        monkeypatch.setattr(qumat, "calculate_prob_zero", record_shots)
+
+        assert qumat.measure_overlap(1, 2) == 1.0
+        assert used == [1000]
+        assert qumat.backend_config["backend_options"]["shots"] is None
+
+    @pytest.mark.parametrize(
+        ("counts", "expected"),
+        [
+            ({"000": 750, "001": 250}, 0.5),
+            ({"000": 490, "001": 510}, 0.0),
+            ({"001": 1000}, 0.0),
+        ],
+    )
+    def test_prob_zero_below_half_is_zero_overlap(self, counts, expected, monkeypatch):
+        """Test that P(ancilla=0) below 1/2 is clamped to 0, not mirrored."""
+        qumat = Circuit(get_backend_config(TESTING_BACKENDS[0]))
+        qumat.create_empty_circuit(num_qubits=3)
+        monkeypatch.setattr(qumat, "execute_circuit", lambda: counts)
+
+        assert qumat.measure_overlap(1, 2) == pytest.approx(expected)
