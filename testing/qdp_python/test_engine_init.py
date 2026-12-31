@@ -19,15 +19,16 @@
 Before the guard in ``QdpEngine::new_with_precision`` this test could not
 fail politely: constructing the engine on a host without an NVIDIA driver
 panicked inside cudarc and the extension's ``panic = "abort"`` profile took
-the whole pytest process down. It runs wherever ``_qdp`` imports (conftest
-skips it otherwise), including stub builds on GPU-less laptops and CI.
+the whole pytest process down. It runs wherever ``_qdp`` imports (via
+``pytest.importorskip("_qdp")``), including stub builds on GPU-less laptops and CI.
 """
 
 import pytest
 
+_qdp = pytest.importorskip("_qdp")
+
 
 def test_engine_without_gpu_raises_runtime_error():
-    import _qdp
 
     from qumat.qdp import is_native_cuda_available
 
@@ -38,7 +39,6 @@ def test_engine_without_gpu_raises_runtime_error():
 
 
 def test_engine_without_gpu_float64_raises_runtime_error():
-    import _qdp
 
     from qumat.qdp import is_native_cuda_available
 
