@@ -28,6 +28,9 @@ SUPPORTS_STATE_INITIALIZATION = True
 ACCEPTS_DEVICE_STATE = False
 SUPPORTS_BATCH = False
 
+# Aer methods that can't run measurements, which execute_circuit() needs.
+METHODS_WITHOUT_MEASUREMENT = ("unitary", "superop")
+
 
 def counts_as_bitstrings(
     raw_counts: Mapping[str, int], num_qubits: int
@@ -46,19 +49,24 @@ def initialize_backend(backend_config: Mapping[str, Any]) -> AerSimulator:
         "aer_simulator": "automatic",
         "statevector_simulator": "statevector",
         "qasm_simulator": "automatic",
-        "unitary_simulator": "unitary",
     }
 
     # Anything else is passed to Aer as a simulation method name.
     method = simulator_methods.get(simulator_type, simulator_type)
     try:
+        if method in METHODS_WITHOUT_MEASUREMENT:
+            raise AerError(f"Aer's {method!r} method does not support measurements.")
         backend = AerSimulator(method=method)
     except AerError as exc:
+        aer_methods = [
+            name
+            for name in AerSimulator().available_methods()
+            if name not in METHODS_WITHOUT_MEASUREMENT
+        ]
         raise ValueError(
             f"Unsupported simulator_type {simulator_type!r} for the Qiskit backend. "
             f"Supported values: {', '.join(map(repr, simulator_methods))}, or an "
-            f"Aer simulation method: "
-            f"{', '.join(map(repr, AerSimulator().available_methods()))}."
+            f"Aer simulation method: {', '.join(map(repr, aer_methods))}."
         ) from exc
 
     backend.shots = shots  # type: ignore[assignment, misc]  # runtime-settable

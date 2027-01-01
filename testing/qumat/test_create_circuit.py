@@ -15,6 +15,8 @@
 # limitations under the License.
 #
 
+import re
+
 import pytest
 
 from qumat import Circuit
@@ -226,6 +228,33 @@ class TestBackendConfigValidation:
 
         assert isinstance(excinfo.value.__cause__, AerError)
         assert "'matrix_product_state'" in str(excinfo.value)
+
+    @pytest.mark.parametrize(
+        "simulator_type", ["unitary_simulator", "unitary", "superop"]
+    )
+    def test_qiskit_rejects_methods_without_measurement(self, simulator_type):
+        """Aer methods that can't measure would fail in every execute_circuit()."""
+        with pytest.raises(ValueError, match="Unsupported simulator_type") as excinfo:
+            Circuit("qiskit", simulator_type=simulator_type)
+
+        supported = str(excinfo.value).split("Supported values:")[1]
+        assert "unitary" not in supported
+        assert "superop" not in supported
+
+    def test_qiskit_listed_simulator_types_can_execute(self):
+        """Every simulator_type that the error message lists returns counts."""
+        with pytest.raises(ValueError) as excinfo:
+            Circuit("qiskit", simulator_type="bogus")
+
+        supported = str(excinfo.value).split("Supported values:")[1]
+        simulator_types = re.findall(r"'(\w+)'", supported)
+        assert {"aer_simulator", "matrix_product_state"} <= set(simulator_types)
+
+        for simulator_type in simulator_types:
+            circuit = Circuit("qiskit", simulator_type=simulator_type, shots=10)
+            circuit.create_empty_circuit(1)
+            circuit.apply_pauli_x_gate(0)
+            assert circuit.execute_circuit() == {"1": 10}, simulator_type
 
     @pytest.mark.parametrize("backend_options", [{}, {"simulator_type": "default"}])
     def test_cirq_default_simulator_type_accepted(self, capsys, backend_options):
