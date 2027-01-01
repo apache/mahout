@@ -458,5 +458,10 @@ qc = Circuit(backend_config)
 qc.create_empty_circuit(2)
 
 # Apply gates to simulate graphene
-qc.apply_hadamard_gate(0
+qc.apply_hadamard_gate(0)
+qc.apply_cnot_gate(0, 1)
+
+# Execute the circuit and get the final state vector
+state_vector = qc.get_final_state_vector()
+print("Graphene simulation result:", state_vector)
 ```
