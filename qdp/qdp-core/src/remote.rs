@@ -67,6 +67,16 @@ fn parse_url(url: &str) -> Result<(&str, &str, &str)> {
     Ok((scheme, bucket, key))
 }
 
+/// Convert the key of a remote URL to an [`ObjectPath`], keeping it as written.
+///
+/// `ObjectPath::from` would percent-encode characters such as `~`, `%` and `é`,
+/// and the HTTP client encodes the path again, so another object is requested.
+/// Keys with empty, `.` or `..` segments are not supported and give an error.
+fn object_path(key: &str) -> Result<ObjectPath> {
+    ObjectPath::parse(key)
+        .map_err(|e| MahoutError::InvalidInput(format!("Invalid object key '{}': {}", key, e)))
+}
+
 /// Build an [`ObjectStore`] for the given scheme and bucket.
 /// Add new match arms here to support additional cloud providers.
 fn build_store(scheme: &str, bucket: &str) -> Result<Arc<dyn ObjectStore>> {
@@ -137,8 +147,8 @@ fn download_to_tempfile(url: &str) -> Result<ResolvedPath> {
     use futures::TryStreamExt;
 
     let (scheme, bucket, key) = parse_url(url)?;
+    let object_path = object_path(key)?;
     let store = build_store(scheme, bucket)?;
-    let object_path = ObjectPath::from(key);
 
     // Preserve the original extension so downstream readers dispatch correctly.
     let extension = Path::new(key)
@@ -228,6 +238,34 @@ mod tests {
     fn test_parse_url_rejects_query_and_fragment() {
         assert!(parse_url("s3://bucket/data.parquet?versionId=abc").is_err());
         assert!(parse_url("gs://bucket/data.parquet#generation").is_err());
+    }
+
+    #[test]
+    fn test_object_path_keeps_key_as_written() {
+        for key in [
+            "path/to/data.parquet",
+            "d=1/my data+v1.parquet",
+            "run~1/data.parquet",
+            "d=1/é.parquet",
+            "x[1]*.parquet",
+            // Percent signs are part of the key, they are not decoded.
+            "a%20b.parquet",
+        ] {
+            assert_eq!(object_path(key).unwrap().as_ref(), key);
+        }
+    }
+
+    #[test]
+    fn test_object_path_rejects_unsupported_keys() {
+        for key in [
+            "a//b.parquet",
+            "./b.parquet",
+            "a/../b.parquet",
+            "a\nb.parquet",
+        ] {
+            let err = object_path(key).unwrap_err();
+            assert!(matches!(err, MahoutError::InvalidInput(_)), "{key:?}");
+        }
     }
 
     #[test]
