@@ -18,7 +18,7 @@
 
 use crate::error::{MahoutError, Result};
 use crate::reader::DataReader;
-use bytes::Bytes;
+use bytes::{Buf, Bytes};
 use prost::Message;
 use std::fs::File;
 use std::io::Read;
@@ -26,8 +26,12 @@ use std::path::Path;
 
 /// Reader for TensorFlow TensorProto files.
 ///
-/// Supports Float64 tensors with shape [batch_size, feature_size] or [n].
+/// Supports Float32 and Float64 tensors with shape [batch_size, feature_size] or [n].
+/// Float32 values are widened to f64.
 /// Prefers tensor_content for efficient parsing, but still requires one copy to Vec<f64>.
+///
+/// `float_val` / `double_val` may hold fewer values than the shape needs. As in TensorFlow,
+/// the last value is then repeated.
 ///
 /// # Byte Order
 /// This implementation assumes little-endian byte order, which is the standard
@@ -39,6 +43,10 @@ pub struct TensorFlowReader {
     sample_size: usize,
     read: bool,
 }
+
+// Official TensorFlow DataType values (tensorflow/core/framework/types.proto)
+const DT_FLOAT: i32 = 1;
+const DT_DOUBLE: i32 = 2;
 
 enum TensorPayload {
     Bytes(Bytes),
@@ -68,15 +76,16 @@ impl TensorFlowReader {
         let mut tensor_proto = crate::tf_proto::tensorflow::TensorProto::decode(buffer)
             .map_err(|e| MahoutError::Io(format!("Failed to parse TensorProto: {}", e)))?;
 
-        // Validate dtype == DT_DOUBLE (2)
-        // Official TensorFlow: DT_DOUBLE = 2 (not 9)
-        const DT_DOUBLE: i32 = 2;
-        if tensor_proto.dtype != DT_DOUBLE {
-            return Err(MahoutError::InvalidInput(format!(
-                "Expected DT_DOUBLE (2), got {}",
-                tensor_proto.dtype
-            )));
-        }
+        let elem_bytes = match tensor_proto.dtype {
+            DT_FLOAT => std::mem::size_of::<f32>(),
+            DT_DOUBLE => std::mem::size_of::<f64>(),
+            other => {
+                return Err(MahoutError::InvalidInput(format!(
+                    "Expected DT_FLOAT (1) or DT_DOUBLE (2), got {}",
+                    other
+                )));
+            }
+        };
 
         // Parse shape
         let shape = tensor_proto.tensor_shape.as_ref().ok_or_else(|| {
@@ -84,7 +93,7 @@ impl TensorFlowReader {
         })?;
         let (num_samples, sample_size) = Self::parse_shape(shape)?;
 
-        // Extract data (prefer tensor_content, fallback to double_val)
+        // Extract data (prefer tensor_content, fallback to float_val / double_val)
         // Check for integer overflow
         let expected_elems = num_samples.checked_mul(sample_size).ok_or_else(|| {
             MahoutError::InvalidInput(format!(
@@ -92,15 +101,12 @@ impl TensorFlowReader {
                 num_samples, sample_size
             ))
         })?;
-        let expected_bytes = expected_elems
-            .checked_mul(std::mem::size_of::<f64>())
-            .ok_or_else(|| {
-                MahoutError::InvalidInput(format!(
-                    "Tensor size too large: {} elements * {} bytes would overflow",
-                    expected_elems,
-                    std::mem::size_of::<f64>()
-                ))
-            })?;
+        let expected_bytes = expected_elems.checked_mul(elem_bytes).ok_or_else(|| {
+            MahoutError::InvalidInput(format!(
+                "Tensor size too large: {} elements * {} bytes would overflow",
+                expected_elems, elem_bytes
+            ))
+        })?;
         let payload = Self::extract_payload(&mut tensor_proto, expected_elems, expected_bytes)?;
 
         Ok(Self {
@@ -156,14 +162,14 @@ impl TensorFlowReader {
 
     /// Safely extract tensor_content, handling alignment and byte order
     ///
-    /// Prefers tensor_content (efficient parsing), falls back to double_val if unavailable.
+    /// Prefers tensor_content (efficient parsing), falls back to float_val / double_val if unavailable.
     fn extract_payload(
         tensor_proto: &mut crate::tf_proto::tensorflow::TensorProto,
         expected_elems: usize,
         expected_bytes: usize,
     ) -> Result<TensorPayload> {
         if !tensor_proto.tensor_content.is_empty() {
-            let content = std::mem::take(&mut tensor_proto.tensor_content);
+            let mut content = std::mem::take(&mut tensor_proto.tensor_content);
             if content.len() != expected_bytes {
                 return Err(MahoutError::InvalidInput(format!(
                     "tensor_content size mismatch: expected {} bytes, got {}",
@@ -171,24 +177,58 @@ impl TensorFlowReader {
                     content.len()
                 )));
             }
-            // With build.rs config.bytes(...), this is Bytes (avoids copy during decode)
-            Ok(TensorPayload::Bytes(content))
-        } else if !tensor_proto.double_val.is_empty() {
-            let values = std::mem::take(&mut tensor_proto.double_val);
-            if values.len() != expected_elems {
-                return Err(MahoutError::InvalidInput(format!(
-                    "double_val length mismatch: expected {} values, got {}",
-                    expected_elems,
-                    values.len()
-                )));
+            if tensor_proto.dtype == DT_FLOAT {
+                let values = (0..expected_elems)
+                    .map(|_| f64::from(content.get_f32_le()))
+                    .collect();
+                return Ok(TensorPayload::F64(values));
             }
-            Ok(TensorPayload::F64(values))
-        } else {
-            Err(MahoutError::InvalidInput(
-                "TensorProto has no data (both tensor_content and double_val are empty)"
-                    .to_string(),
-            ))
+            // With build.rs config.bytes(...), this is Bytes (avoids copy during decode)
+            return Ok(TensorPayload::Bytes(content));
         }
+
+        let (field, values) = if tensor_proto.dtype == DT_FLOAT {
+            let values = std::mem::take(&mut tensor_proto.float_val);
+            ("float_val", values.into_iter().map(f64::from).collect())
+        } else {
+            ("double_val", std::mem::take(&mut tensor_proto.double_val))
+        };
+        Self::fill_to_shape(values, field, expected_elems).map(TensorPayload::F64)
+    }
+
+    /// Repeat the last value until the tensor is full, like TensorFlow does for
+    /// `float_val` / `double_val` lists that are shorter than the shape.
+    ///
+    /// TensorFlow reads an empty list as zeros. It is rejected here, because it can't be told
+    /// apart from a file whose data is missing.
+    fn fill_to_shape(mut values: Vec<f64>, field: &str, expected_elems: usize) -> Result<Vec<f64>> {
+        let Some(&last) = values.last() else {
+            return Err(MahoutError::InvalidInput(format!(
+                "TensorProto has no data (both tensor_content and {} are empty)",
+                field
+            )));
+        };
+        if values.len() > expected_elems {
+            return Err(MahoutError::InvalidInput(format!(
+                "{} length mismatch: expected at most {} values, got {}",
+                field,
+                expected_elems,
+                values.len()
+            )));
+        }
+        // The shape comes from the file, so a tiny file can ask for a huge tensor.
+        values
+            .try_reserve_exact(expected_elems - values.len())
+            .map_err(|e| {
+                MahoutError::MemoryAllocation(format!(
+                    "Failed to reserve {} elements for a tensor with {} stored values: {}",
+                    expected_elems,
+                    values.len(),
+                    e
+                ))
+            })?;
+        values.resize(expected_elems, last);
+        Ok(values)
     }
 
     /// Convert `tensor_content` bytes to `Vec<f64>`.
