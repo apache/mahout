@@ -76,7 +76,7 @@ them.
 
 | `backend_name` | `simulator_type` |
 |---|---|
-| `"qiskit"` | `"aer_simulator"` (default), `"statevector_simulator"`, `"qasm_simulator"`, `"unitary_simulator"`, or any Aer method name such as `"matrix_product_state"` |
+| `"qiskit"` | `"aer_simulator"` (default), `"statevector_simulator"`, `"qasm_simulator"`, or an Aer method name such as `"matrix_product_state"` (not `"unitary"` or `"superop"`, which can't run measurements) |
 | `"cirq"` | `"default"` (or omit it) |
 | `"amazon_braket"` | `"local"` (offline simulator, no AWS account), or `"default"` / omitted (the AWS SV1 managed simulator; needs AWS credentials and a region) |
 
