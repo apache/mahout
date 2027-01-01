@@ -366,3 +366,102 @@ def test_unified_router_iqp_and_phase_routes() -> None:
     assert torch.from_dlpack(qt_z).shape == (2, 1 << n)
     qt_p = router.encode(torch.randn(2, n, device="cuda"), n, "phase")
     assert torch.from_dlpack(qt_p).shape == (2, 1 << n)
+
+
+@pytest.fixture(params=["float32", "float64"])
+def cpu_engine(request, monkeypatch: pytest.MonkeyPatch) -> TritonAmdEngine:
+    """Engine on the CPU, so input validation is covered without a ROCm device."""
+    monkeypatch.setattr(TritonAmdEngine, "check_runtime", lambda self: None)
+    monkeypatch.setattr(TritonAmdEngine, "_device", lambda self: "cpu")
+    # The fused phase kernel needs a HIP device; use the PyTorch path instead.
+    monkeypatch.setattr(
+        TritonAmdEngine, "_can_use_triton_phase_kernel", lambda self, n: False
+    )
+    return TritonAmdEngine(precision=request.param)
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [
+        [0.0, 0.0, 0.0, 0.0],
+        [math.nan, 1.0, 0.0, 0.0],
+        [math.inf, 1.0, 0.0, 0.0],
+        [-math.inf, 1.0, 0.0, 0.0],
+    ],
+)
+def test_amplitude_rejects_invalid_norm(cpu_engine, bad_row) -> None:
+    for data in (bad_row, [[1.0, 2.0, 3.0, 4.0], bad_row]):
+        with pytest.raises(ValueError, match="zero or invalid norm"):
+            cpu_engine.encode(data, 2, "amplitude")
+
+
+def test_amplitude_norm_overflow_depends_on_precision(cpu_engine) -> None:
+    """1e30 squared overflows float32 but not float64."""
+    data = [1e30, 1e30, 0.0, 0.0]
+    if cpu_engine.precision == "float32":
+        with pytest.raises(ValueError, match="zero or invalid norm"):
+            cpu_engine.encode(data, 2, "amplitude")
+    else:
+        got = cpu_engine.encode(data, 2, "amplitude")
+        expected = torch.tensor([[1.0, 1.0, 0.0, 0.0]]) / math.sqrt(2)
+        assert torch.allclose(got.real, expected.to(got.real.dtype), atol=1e-7)
+
+
+def test_amplitude_normalizes_small_samples(cpu_engine) -> None:
+    """Norms below 1e-12 are valid and still give a unit state."""
+    got = cpu_engine.encode([3e-15, 4e-15], 1, "amplitude")
+    assert got[0].real.tolist() == pytest.approx([0.6, 0.8])
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize(
+    ("method", "width", "name"),
+    [
+        ("angle", 3, "Angle"),
+        ("phase", 3, "Phase"),
+        ("iqp", 6, "IQP"),
+        ("iqp-z", 3, "IQP"),
+    ],
+)
+def test_angle_like_methods_reject_non_finite(
+    cpu_engine, method, width, name, bad
+) -> None:
+    data = torch.full((2, width), 0.5, dtype=torch.float64)
+    norms = cpu_engine.encode(data, 3, method).abs().square().sum(dim=1)
+    assert torch.allclose(norms, torch.ones_like(norms))
+    data[1, -1] = bad
+    with pytest.raises(ValueError, match=f"{name} encoding: .*non-finite"):
+        cpu_engine.encode(data, 3, method)
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (math.nan, "non-finite"),
+        (math.inf, "non-finite"),
+        (-math.inf, "non-finite"),
+        (-0.5, "negative"),
+        (-1, "negative"),
+        (1.7, "non-integer"),
+        (4, "out of range"),
+        (1e30, "out of range"),
+    ],
+)
+def test_basis_rejects_invalid_indices(cpu_engine, bad, reason) -> None:
+    for data in ([bad], [0, bad], torch.tensor([[0], [bad]])):
+        with pytest.raises(ValueError, match=rf"\({reason}\); .* \[0, 4\)"):
+            cpu_engine.encode(data, 2, "basis")
+
+
+def test_basis_reports_every_reason(cpu_engine) -> None:
+    with pytest.raises(
+        ValueError, match=r"\(non-finite, negative, non-integer, out of range\)"
+    ):
+        cpu_engine.encode([math.nan, -1.0, 0.5, 9.0], 2, "basis")
+
+
+@pytest.mark.parametrize("dtype", [torch.int32, torch.int64, torch.float32])
+def test_basis_accepts_whole_numbers(cpu_engine, dtype) -> None:
+    idx = torch.tensor([0, 3, 1], dtype=dtype)
+    got = cpu_engine.encode(idx, 2, "basis")
+    assert torch.equal(got, torch.eye(4, dtype=got.dtype)[[0, 3, 1]])

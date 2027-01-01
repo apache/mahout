@@ -225,6 +225,14 @@ class TritonAmdEngine:
             raise ValueError(f"Expected 1D or 2D input, got {x.ndim}D.")
         return x.contiguous()
 
+    def _require_finite(self, x: Any, context: str) -> None:
+        """Reject NaN/Inf like the CUDA path, reading back a single flag."""
+        torch_mod = self._require_torch()
+        if not torch_mod.isfinite(x).all().item():
+            raise ValueError(
+                f"{context}: batch contains non-finite values (NaN or Inf)"
+            )
+
     def _bits_table(self, num_qubits: int, real_dtype: Any) -> Any:
         """Cached ``bits[b, k] = (b >> k) & 1`` table cast to ``real_dtype``.
 
@@ -263,7 +271,8 @@ class TritonAmdEngine:
             ``2**num_qubits``.
         :param num_qubits: Number of qubits in the encoded state.
         :returns: Complex tensor of shape ``(batch, 2**num_qubits)``.
-        :raises ValueError: If the sample width exceeds the state length.
+        :raises ValueError: If the sample width exceeds the state length, or a
+            sample's norm is zero or not finite in the engine precision.
         """
         torch_mod = self._require_torch()
         x = self._to_2d(data, dtype=self._real_dtype())
@@ -274,7 +283,10 @@ class TritonAmdEngine:
                 f"Amplitude encoding expects sample size <= {state_len} (=2^num_qubits), got {sample_size}."
             )
 
-        norms = torch_mod.linalg.vector_norm(x, dim=1, keepdim=True).clamp_min(1e-12)
+        norms = torch_mod.linalg.vector_norm(x, dim=1, keepdim=True)
+        # NaN, Inf and overflow all end up in the norm, so one flag covers them.
+        if not (torch_mod.isfinite(norms) & (norms > 0)).all().item():
+            raise ValueError("One or more samples have zero or invalid norm")
         amp = x / norms
         if sample_size < state_len:
             # F.pad is a single fused op vs a separate zeros + cat.
@@ -291,7 +303,8 @@ class TritonAmdEngine:
             ``num_qubits`` values per sample.
         :param num_qubits: Number of qubits in the encoded state.
         :returns: Complex tensor of shape ``(batch, 2**num_qubits)``.
-        :raises ValueError: If the sample width is not ``num_qubits``.
+        :raises ValueError: If the sample width is not ``num_qubits`` or a value
+            is not finite.
         """
         torch_mod = self._require_torch()
         real_dtype = self._real_dtype()
@@ -301,6 +314,7 @@ class TritonAmdEngine:
             raise ValueError(
                 f"Angle encoding expects sample size {num_qubits} (=num_qubits), got {width}."
             )
+        self._require_finite(angles, "Angle encoding")
 
         bits = self._bits_table(num_qubits, real_dtype)  # (S, n) cached
 
@@ -322,10 +336,13 @@ class TritonAmdEngine:
             indices in ``[0, 2**num_qubits - 1]``.
         :param num_qubits: Number of qubits in the encoded state.
         :returns: Complex one-hot tensor of shape ``(batch, 2**num_qubits)``.
-        :raises ValueError: If indices are empty, malformed, or out of range.
+        :raises ValueError: If indices are empty, malformed, not finite
+            integers, or out of range.
         """
         torch_mod = self._require_torch()
-        idx = torch_mod.as_tensor(data, device=self._device(), dtype=torch_mod.int64)
+        # Validate as float64 before the integer cast: casting first would truncate
+        # 1.7 to 1. Every index that fits in a state vector is exact in float64.
+        idx = torch_mod.as_tensor(data, device=self._device(), dtype=torch_mod.float64)
         if idx.ndim == 2:
             if idx.shape[1] != 1:
                 raise ValueError(f"Basis 2D input expects width 1, got {idx.shape[1]}.")
@@ -337,10 +354,22 @@ class TritonAmdEngine:
             raise ValueError("Basis tensor cannot be empty.")
 
         state_len = 1 << num_qubits
-        if torch_mod.any(idx < 0) or torch_mod.any(idx >= state_len):
+        finite = torch_mod.isfinite(idx)
+        checks = {
+            "non-finite": ~finite,
+            "negative": finite & (idx < 0),
+            "non-integer": (idx >= 0) & (idx != idx.trunc()),
+            "out of range": finite & (idx == idx.trunc()) & (idx >= state_len),
+        }
+        # Stack the flags so the host waits for the device only once.
+        flags = torch_mod.stack([bad.any() for bad in checks.values()]).tolist()
+        if any(flags):
+            reasons = ", ".join(name for name, bad in zip(checks, flags) if bad)
             raise ValueError(
-                f"Basis index out of range. Valid range is [0, {state_len - 1}]."
+                f"Basis index batch contains invalid values ({reasons}); valid indices "
+                f"must be finite, non-negative integers in [0, {state_len})"
             )
+        idx = idx.to(torch_mod.int64)
 
         batch = int(idx.numel())
         complex_dtype = self._complex_dtype()
@@ -412,7 +441,7 @@ class TritonAmdEngine:
         :param enable_zz: Include pairwise ZZ interactions when ``True``.
         :returns: Complex tensor of shape ``(batch, 2**num_qubits)``.
         :raises ValueError: If the parameter width does not match the IQP
-            variant.
+            variant or a parameter is not finite.
         """
         torch_mod = self._require_torch()
         real_dtype = self._real_dtype()
@@ -426,6 +455,7 @@ class TritonAmdEngine:
             raise ValueError(
                 f"IQP encoding ({variant}) expects {expected} parameters for {n} qubits, got {width}."
             )
+        self._require_finite(params, "IQP encoding")
 
         state_len = 1 << n
         bits = self._bits_table(n, real_dtype)
@@ -511,7 +541,8 @@ class TritonAmdEngine:
             ``num_qubits`` values per sample.
         :param num_qubits: Number of qubits in the encoded state.
         :returns: Complex tensor of shape ``(batch, 2**num_qubits)``.
-        :raises ValueError: If the sample width is not ``num_qubits``.
+        :raises ValueError: If the sample width is not ``num_qubits`` or a value
+            is not finite.
         """
         torch_mod = self._require_torch()
         real_dtype = self._real_dtype()
@@ -521,6 +552,7 @@ class TritonAmdEngine:
             raise ValueError(
                 f"Phase encoding expects sample size {num_qubits} (=num_qubits), got {width}."
             )
+        self._require_finite(phases, "Phase encoding")
 
         if self._can_use_triton_phase_kernel(num_qubits):
             return self._encode_phase_triton(phases, num_qubits)
