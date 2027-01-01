@@ -16,6 +16,7 @@
 #
 from __future__ import annotations
 
+import operator
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
@@ -62,6 +63,9 @@ def initialize_backend(backend_config: Mapping[str, Any]) -> AerSimulator:
         ) from exc
 
     backend.shots = shots  # type: ignore[assignment, misc]  # runtime-settable
+    seed = backend_options.get("seed")
+    if seed is not None:
+        backend.set_options(seed_simulator=operator.index(seed))
     return backend
 
 

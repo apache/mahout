@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 import math
+import operator
 from collections.abc import Mapping, MutableMapping, Sequence
 from typing import Any
 
@@ -44,16 +45,19 @@ def counts_as_bitstrings(
 
 
 def initialize_backend(backend_config: Mapping[str, Any]) -> cirq.Simulator:
-    simulator_type = backend_config.get("backend_options", {}).get(
-        "simulator_type", "default"
-    )
+    backend_options = backend_config.get("backend_options", {})
+    simulator_type = backend_options.get("simulator_type", "default")
     if simulator_type not in SUPPORTED_SIMULATOR_TYPES:
         raise ValueError(
             f"Unsupported simulator_type {simulator_type!r} for the Cirq backend. "
             "Supported values: 'default' (cirq.Simulator), or omit simulator_type."
         )
 
-    return cirq.Simulator()
+    seed = backend_options.get("seed")
+    if seed is not None:
+        # Cirq takes a plain int; a NumPy integer would only fail at execution.
+        seed = operator.index(seed)
+    return cirq.Simulator(seed=seed)
 
 
 def create_empty_circuit(num_qubits: int | None = None) -> cirq.Circuit:
