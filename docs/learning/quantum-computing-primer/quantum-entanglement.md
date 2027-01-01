@@ -96,7 +96,10 @@ qc.apply_hadamard_gate(0)
 qc.apply_cnot_gate(0, 1)
 qc.apply_hadamard_gate(0)
 qc.apply_cnot_gate(1, 2)
-qc.apply_toffoli_gate(0, 1, 2)
+qc.apply_cz_gate(0, 2)
+
+# Undo the preparation on qubit 2, so that it returns to |0>
+qc.apply_hadamard_gate(2)
 
 # Measure the qubits
 result = qc.execute_circuit()
@@ -104,7 +107,7 @@ print(result)
 ```
 
 ### Expected Output:
-The output will show the measurement results, demonstrating that the state of qubit 0 has been successfully teleported to qubit 2.
+Qubits 0 and 1 give random results, but qubit 2 (the leftmost bit) is always 0. This shows that the state of qubit 0 has been successfully teleported to qubit 2.
 
 ## 6.3 Conclusion
 

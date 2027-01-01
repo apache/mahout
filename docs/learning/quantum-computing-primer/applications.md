@@ -232,10 +232,18 @@ backend_config = {'backend_name': 'qiskit', 'backend_options': {'simulator_type'
 qc = Circuit(backend_config)
 qc.create_empty_circuit(3)
 
-# Apply gates to implement quantum teleportation
+# Prepare the state to be teleported on qubit 0
 qc.apply_hadamard_gate(0)
-qc.apply_cnot_gate(0, 1)
+
+# Create an entangled pair between qubit 1 and qubit 2
+qc.apply_hadamard_gate(1)
 qc.apply_cnot_gate(1, 2)
+
+# Teleport the state of qubit 0 to qubit 2
+qc.apply_cnot_gate(0, 1)
+qc.apply_hadamard_gate(0)
+qc.apply_cnot_gate(1, 2)
+qc.apply_cz_gate(0, 2)
 
 # Execute the circuit and get the final state vector
 state_vector = qc.get_final_state_vector()
