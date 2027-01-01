@@ -17,62 +17,63 @@
 # Example of implementing Quantum Teleportation using QuMat
 from qumat import Circuit
 
-# Initialize your QuMat quantum computer with the chosen backend
-backend_config = {
-    "backend_name": "qiskit",
-    "backend_options": {
-        "simulator_type": "qasm_simulator",
-        "shots": 1,  # Set to 1 for teleportation
-    },
-}
 
-quantum_computer = Circuit(backend_config)
+def teleport(quantum_computer):
+    """Teleport the state of qubit 0 (sender) to qubit 2 (receiver).
 
-# Create an empty circuit with 3 qubits: one for the state to be teleported,
-# and two for entanglement
-quantum_computer.create_empty_circuit(3)
+    Qubits 1 and 2 must start in |0>. In the textbook protocol, the sender
+    measures qubits 0 and 1 and sends the two classical bits to the receiver,
+    who uses them to choose the corrections. QuMat measures only at the end of
+    a circuit, so controlled gates apply the same corrections here. The state
+    that arrives on qubit 2 is the same in both cases.
+    """
+    # Step 1: Create entanglement between qubits 1 and 2
+    quantum_computer.apply_hadamard_gate(1)
+    quantum_computer.apply_cnot_gate(1, 2)
 
-# Step 1: Create entanglement between qubits 1 and 2
-quantum_computer.apply_hadamard_gate(1)
-quantum_computer.apply_cnot_gate(1, 2)
+    # Step 2: Rotate qubits 0 and 1 into the Bell basis
+    quantum_computer.apply_cnot_gate(0, 1)
+    quantum_computer.apply_hadamard_gate(0)
 
-# Step 2: Prepare the state to be teleported on qubit 0
-quantum_computer.apply_hadamard_gate(0)
-quantum_computer.apply_pauli_z_gate(0)  # Simulating an arbitrary state
+    # Step 3: Correct qubit 2: X if qubit 1 is 1, Z if qubit 0 is 1
+    quantum_computer.apply_cnot_gate(1, 2)
+    quantum_computer.apply_cz_gate(0, 2)
 
-# Step 3: Perform Bell measurement on qubits 0 and 1
-quantum_computer.apply_cnot_gate(0, 1)
-quantum_computer.apply_hadamard_gate(0)
 
-# Qubits are measured when the circuit is executed below.
+def main():
+    # Initialize your QuMat quantum computer with the chosen backend
+    backend_config = {
+        "backend_name": "qiskit",
+        "backend_options": {
+            "simulator_type": "qasm_simulator",
+            "shots": 1000,
+        },
+    }
+    quantum_computer = Circuit(backend_config)
 
-# Step 4: Communicate measurement results to the receiver
+    # Create an empty circuit with 3 qubits: one for the state to be teleported,
+    # and two for entanglement
+    quantum_computer.create_empty_circuit(3)
 
-# In a real quantum teleportation scenario, you would send the measurement results
-# (classical bits) to the receiver via a classical communication channel.
+    # Prepare the state to be teleported on qubit 0
+    theta, phi = 1.2, 0.7  # Any angles work
+    quantum_computer.apply_ry_gate(0, theta)
+    quantum_computer.apply_rz_gate(0, phi)
 
-# Step 5: Apply gates based on the measurement results
+    teleport(quantum_computer)
 
-# Receiver's side:
-# Initialize a quantum computer with the same backend
-receiver_quantum_computer = Circuit(backend_config)
-receiver_quantum_computer.create_empty_circuit(3)
+    # Check the result: undo the preparation on qubit 2. If the state arrived,
+    # this takes qubit 2 back to |0>.
+    quantum_computer.apply_rz_gate(2, -phi)
+    quantum_computer.apply_ry_gate(2, -theta)
 
-# Apply X and Z gates based on the received measurement results
-received_measurement_results = [0, 1]  # Simulated measurement results
-if received_measurement_results[1] == 1:
-    receiver_quantum_computer.apply_pauli_x_gate(2)
-if received_measurement_results[0] == 1:
-    receiver_quantum_computer.apply_pauli_z_gate(2)
+    # execute_circuit() measures every qubit. Qubit 2 is the leftmost bit.
+    results = quantum_computer.execute_circuit()
+    received = sum(shots for bits, shots in results.items() if bits[0] == "0")
 
-# The state on qubit 2 now matches the original state on qubit 0
+    print("Measurement results:", results)
+    print(f"State received in {received} of {sum(results.values())} shots")
 
-# Step 6: Measure the received state (optional)
-# execute_circuit() measures every qubit.
 
-# Execute the quantum circuits and get the measurement results
-sender_results = quantum_computer.execute_circuit()
-receiver_results = receiver_quantum_computer.execute_circuit()
-
-print("Sender's measurement results:", sender_results)
-print("Receiver's measurement results:", receiver_results)
+if __name__ == "__main__":
+    main()
