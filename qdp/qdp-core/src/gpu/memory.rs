@@ -43,7 +43,7 @@ pub enum GpuDeviceType {
 }
 
 #[cfg(target_os = "linux")]
-use crate::gpu::cuda_ffi::{cudaFreeHost, cudaHostAlloc, cudaMemGetInfo};
+use crate::gpu::cuda_ffi::{cudaDeviceSynchronize, cudaFreeHost, cudaHostAlloc, cudaMemGetInfo};
 
 #[cfg(target_os = "linux")]
 fn bytes_to_mib(bytes: usize) -> f64 {
@@ -118,18 +118,66 @@ pub(crate) fn ensure_fits_in_free_memory(
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn synchronize_device_for_memory_query() -> Result<()> {
+    let result = unsafe { cudaDeviceSynchronize() };
+    if result != 0 {
+        return Err(MahoutError::Cuda(format!(
+            "cudaDeviceSynchronize failed: {} ({})",
+            result,
+            cuda_error_to_string(result)
+        )));
+    }
+    Ok(())
+}
+
+/// Guard that checks available GPU memory before attempting a large allocation.
+///
+/// If the initial `cudaMemGetInfo` reading looks too small, synchronizes the
+/// device once and re-queries before failing. Freed device buffers from a
+/// previous epoch may not be reflected in `cudaMemGetInfo` until the device
+/// drains pending work.
+#[cfg(target_os = "linux")]
+pub(crate) fn ensure_device_memory_available_with<Q, S>(
+    requested_bytes: usize,
+    context: &str,
+    qubits: Option<usize>,
+    mut query_memory: Q,
+    mut sync_device: S,
+) -> Result<()>
+where
+    Q: FnMut() -> Result<(usize, usize)>,
+    S: FnMut() -> Result<()>,
+{
+    let (free, total) = query_memory()?;
+    match ensure_fits_in_free_memory(requested_bytes, context, qubits, free, total) {
+        Ok(()) => Ok(()),
+        Err(MahoutError::MemoryAllocation(_)) => {
+            sync_device()?;
+            let (free, total) = query_memory()?;
+            ensure_fits_in_free_memory(requested_bytes, context, qubits, free, total)
+        }
+        Err(err) => Err(err),
+    }
+}
+
 /// Guard that checks available GPU memory before attempting a large allocation.
 ///
 /// Returns a MemoryAllocation error with a helpful message when the request
-/// exceeds the currently reported free memory.
+/// exceeds free memory even after synchronizing the device once.
 #[cfg(target_os = "linux")]
 pub(crate) fn ensure_device_memory_available(
     requested_bytes: usize,
     context: &str,
     qubits: Option<usize>,
 ) -> Result<()> {
-    let (free, total) = query_cuda_mem_info()?;
-    ensure_fits_in_free_memory(requested_bytes, context, qubits, free, total)
+    ensure_device_memory_available_with(
+        requested_bytes,
+        context,
+        qubits,
+        query_cuda_mem_info,
+        synchronize_device_for_memory_query,
+    )
 }
 
 /// Wraps CUDA allocation errors with an OOM-aware MahoutError.
@@ -695,3 +743,111 @@ unsafe impl<T: Copy + Send> Send for PinnedHostBuffer<T> {}
 
 #[cfg(target_os = "linux")]
 unsafe impl<T: Copy + Sync> Sync for PinnedHostBuffer<T> {}
+
+#[cfg(all(test, target_os = "linux"))]
+mod memory_guard_tests {
+    use super::*;
+
+    #[test]
+    fn memory_guard_skips_sync_when_first_query_fits() {
+        let mut queries = 0;
+        let mut syncs = 0;
+
+        let result = ensure_device_memory_available_with(
+            1024,
+            "test",
+            Some(10),
+            || {
+                queries += 1;
+                Ok((2048, 4096))
+            },
+            || {
+                syncs += 1;
+                Ok(())
+            },
+        );
+
+        assert!(result.is_ok());
+        assert_eq!(queries, 1);
+        assert_eq!(syncs, 0);
+    }
+
+    #[test]
+    fn memory_guard_retries_after_sync_when_stale_free_is_too_low() {
+        let mut queries = 0;
+        let mut syncs = 0;
+
+        let result = ensure_device_memory_available_with(
+            3034,
+            "test",
+            Some(16),
+            || {
+                queries += 1;
+                if queries == 1 {
+                    Ok((2018, 6140))
+                } else {
+                    Ok((4096, 6140))
+                }
+            },
+            || {
+                syncs += 1;
+                Ok(())
+            },
+        );
+
+        assert!(result.is_ok());
+        assert_eq!(queries, 2);
+        assert_eq!(syncs, 1);
+    }
+
+    #[test]
+    fn memory_guard_reports_post_sync_free_memory_when_still_insufficient() {
+        let mut queries = 0;
+        let mut syncs = 0;
+        let mib = 1024 * 1024;
+
+        let err = ensure_device_memory_available_with(
+            300 * mib,
+            "test",
+            Some(16),
+            || {
+                queries += 1;
+                if queries == 1 {
+                    Ok((100 * mib, 1024 * mib))
+                } else {
+                    Ok((200 * mib, 1024 * mib))
+                }
+            },
+            || {
+                syncs += 1;
+                Ok(())
+            },
+        )
+        .expect_err("still insufficient after sync");
+
+        assert!(matches!(err, MahoutError::MemoryAllocation(_)));
+        assert!(err.to_string().contains("free 200.00 MiB"));
+        assert_eq!(queries, 2);
+        assert_eq!(syncs, 1);
+    }
+
+    #[test]
+    fn memory_guard_does_not_sync_when_initial_query_fails() {
+        let mut syncs = 0;
+
+        let err = ensure_device_memory_available_with(
+            1024,
+            "test",
+            Some(10),
+            || Err(MahoutError::Cuda("query failed".to_string())),
+            || {
+                syncs += 1;
+                Ok(())
+            },
+        )
+        .expect_err("initial CUDA query error should propagate");
+
+        assert!(matches!(err, MahoutError::Cuda(_)));
+        assert_eq!(syncs, 0);
+    }
+}

@@ -115,6 +115,9 @@ unsafe extern "C" {
     /// Both events must have been created with CUDA_EVENT_DEFAULT flag.
     /// Reference: https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__EVENT.html
     pub(crate) fn cudaEventElapsedTime(ms: *mut f32, start: *mut c_void, end: *mut c_void) -> i32;
+
+    /// Wait for the current device to finish all previously queued work.
+    pub(crate) fn cudaDeviceSynchronize() -> i32;
 }
 
 // ---------------------------------------------------------------------------
@@ -218,6 +221,10 @@ mod no_cuda_stubs {
         _start: *mut c_void,
         _end: *mut c_void,
     ) -> i32 {
+        QDP_CUDA_UNAVAILABLE
+    }
+
+    pub(crate) unsafe fn cudaDeviceSynchronize() -> i32 {
         QDP_CUDA_UNAVAILABLE
     }
 }
