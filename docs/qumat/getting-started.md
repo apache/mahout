@@ -80,6 +80,23 @@ them.
 | `"cirq"` | `"default"` (or omit it) |
 | `"amazon_braket"` | `"local"` (offline simulator, no AWS account), or `"default"` / omitted (the AWS SV1 managed simulator; needs AWS credentials and a region) |
 
+## Reproducible sampling
+
+Pass an integer `seed` to get the same counts every time you run a script:
+
+```python
+qc = Circuit(backend="qiskit", shots=1000, seed=42)
+```
+
+It works on the `"qiskit"`, `"cirq"`, and `"qdp"` backends. Amazon Braket's
+simulators have no seed option, so `"amazon_braket"` raises a `ValueError`. The
+same seed gives different counts on different backends. Seeds from 0 to
+`2**32 - 1` work on all three.
+
+Calling `execute_circuit()` again on the same `Circuit` repeats the same counts
+on `"qiskit"` and `"qdp"`. On `"cirq"` each call draws new samples, and the
+whole sequence of calls is reproducible.
+
 ## The QDP backend
 
 `Circuit(backend="qdp")` runs the circuit on QDP, Mahout's own GPU engine.

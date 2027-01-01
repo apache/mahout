@@ -42,6 +42,12 @@ def initialize_backend(backend_config: Mapping[str, Any]) -> BraketBackend:
             "needs AWS credentials and a region) or 'local' (the local simulator; "
             "no AWS account needed)."
         )
+    if backend_options.get("seed") is not None:
+        raise ValueError(
+            "seed is not supported on the Amazon Braket backend: its simulators "
+            "have no seed option. Use the 'qiskit', 'cirq' or 'qdp' backend for "
+            "reproducible sampling."
+        )
     region = backend_options.get("region")
 
     # Create AWS session with region if specified
