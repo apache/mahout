@@ -553,7 +553,7 @@ impl QdpEngine {
 
     /// Load data from TensorFlow TensorProto file and encode into quantum state
     ///
-    /// Supports Float64 tensors with shape [batch_size, feature_size] or [n].
+    /// Supports Float32 and Float64 tensors with shape [batch_size, feature_size] or [n].
     /// Uses efficient parsing with tensor_content when available.
     ///
     /// # Arguments

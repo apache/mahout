@@ -5,7 +5,7 @@ package tensorflow;
 // TensorProto - only define necessary fields, field numbers match TensorFlow official
 message TensorProto {
   // Field 1: dtype (enum DataType in TF, but varint in wire format)
-  // DT_DOUBLE = 2 (see tensorflow/core/framework/types.proto)
+  // DT_FLOAT = 1, DT_DOUBLE = 2 (see tensorflow/core/framework/types.proto)
   int32 dtype = 1;
 
   // Field 2: tensor_shape
@@ -14,7 +14,10 @@ message TensorProto {
   // Field 4: tensor_content (preferred for efficient parsing)
   bytes tensor_content = 4;
 
-  // Field 6: double_val (fallback, only used when tensor_content is empty)
+  // Field 5: float_val (fallback for DT_FLOAT, only used when tensor_content is empty)
+  repeated float float_val = 5 [packed = true];
+
+  // Field 6: double_val (fallback for DT_DOUBLE, only used when tensor_content is empty)
   repeated double double_val = 6 [packed = true];
 }
 

@@ -48,6 +48,7 @@ fn create_tensorflow_file_tensor_content(
         }),
         tensor_content: tensor_content.into(),
         double_val: vec![],
+        ..Default::default()
     };
 
     let mut buf = Vec::new();
@@ -75,6 +76,7 @@ fn create_tensorflow_file_double_val(
         }),
         tensor_content: Bytes::new(),
         double_val: data.to_vec(),
+        ..Default::default()
     };
 
     let mut buf = Vec::new();
@@ -222,15 +224,16 @@ fn test_tensorflow_invalid_dtype() {
     use prost::Message;
     use qdp_core::tf_proto::tensorflow;
 
-    // Create TensorProto with wrong dtype (DT_FLOAT = 1 instead of DT_DOUBLE = 2)
+    // Create TensorProto with an unsupported dtype (DT_INT32 = 3)
     let tensor_proto = tensorflow::TensorProto {
-        dtype: 1, // DT_FLOAT, not DT_DOUBLE
+        dtype: 3, // DT_INT32, not DT_FLOAT or DT_DOUBLE
         tensor_shape: Some(tensorflow::TensorShapeProto {
             dim: vec![tensorflow::Dim { size: 4 }],
             unknown_rank: false,
         }),
-        tensor_content: Bytes::from(vec![0u8; 32]), // 4 * 8 bytes
+        tensor_content: Bytes::from(vec![0u8; 16]), // 4 * 4 bytes
         double_val: vec![],
+        ..Default::default()
     };
 
     let mut buf = Vec::new();
@@ -241,7 +244,8 @@ fn test_tensorflow_invalid_dtype() {
     let result = read_tensorflow_batch(temp_path);
     assert!(result.is_err());
     if let Err(e) = result {
-        assert!(e.to_string().contains("DT_DOUBLE"));
+        let message = e.to_string();
+        assert!(message.contains("DT_FLOAT") && message.contains("DT_DOUBLE"));
     }
 
     // Cleanup
@@ -273,6 +277,7 @@ fn test_tensorflow_3d_shape_fails() {
         }),
         tensor_content: Bytes::from(vec![0u8; 2 * 3 * 4 * 8]),
         double_val: vec![],
+        ..Default::default()
     };
 
     let mut buf = Vec::new();
@@ -336,6 +341,7 @@ fn test_tensorflow_size_mismatch_fails() {
         }),
         tensor_content: Bytes::from(vec![0u8; 16]), // Only 16 bytes, should be 2*4*8 = 64 bytes
         double_val: vec![],
+        ..Default::default()
     };
 
     let mut buf = Vec::new();
@@ -351,4 +357,131 @@ fn test_tensorflow_size_mismatch_fails() {
 
     // Cleanup
     fs::remove_file(temp_path).unwrap();
+}
+
+/// Write raw TensorProto bytes to a file and read them back.
+/// The byte arrays below were serialized by TensorFlow 2.20, starting from
+/// `tf.make_tensor_proto(...)`. Where a comment names `float_val`, `double_val` or
+/// `tensor_content`, that field was edited first.
+fn read_proto_bytes(name: &str, proto: &[u8]) -> qdp_core::Result<(Vec<f64>, usize, usize)> {
+    let temp_path = format!("/tmp/test_tensorflow_{name}.pb");
+    fs::write(&temp_path, proto).unwrap();
+    let result = read_tensorflow_batch(&temp_path);
+    fs::remove_file(&temp_path).unwrap();
+    result
+}
+
+#[test]
+fn test_read_tensorflow_float32_tensor_content() {
+    // np.array([[0.1, 2, 3], [4, 3, -1]], dtype=np.float32)
+    let proto = &[
+        0x08, 0x01, 0x12, 0x08, 0x12, 0x02, 0x08, 0x02, 0x12, 0x02, 0x08, 0x03, 0x22, 0x18, 0xcd,
+        0xcc, 0xcc, 0x3d, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x40, 0x40, 0x00, 0x00, 0x80, 0x40,
+        0x00, 0x00, 0x40, 0x40, 0x00, 0x00, 0x80, 0xbf,
+    ];
+
+    let (data, samples, size) = read_proto_bytes("f32_tc", proto).unwrap();
+
+    assert_eq!((samples, size), (2, 3));
+    assert_eq!(data, [f64::from(0.1f32), 2.0, 3.0, 4.0, 3.0, -1.0]);
+}
+
+#[test]
+fn test_read_tensorflow_constant_tensor() {
+    // 0.1, dtype=tf.float32, shape=[2, 4]
+    let float32 = &[
+        0x08, 0x01, 0x12, 0x08, 0x12, 0x02, 0x08, 0x02, 0x12, 0x02, 0x08, 0x04, 0x2a, 0x04, 0xcd,
+        0xcc, 0xcc, 0x3d,
+    ];
+    // 0.1, dtype=tf.float64, shape=[2, 4]
+    let float64 = &[
+        0x08, 0x02, 0x12, 0x08, 0x12, 0x02, 0x08, 0x02, 0x12, 0x02, 0x08, 0x04, 0x32, 0x08, 0x9a,
+        0x99, 0x99, 0x99, 0x99, 0x99, 0xb9, 0x3f,
+    ];
+
+    let (data, samples, size) = read_proto_bytes("f32_const", float32).unwrap();
+    assert_eq!((samples, size), (2, 4));
+    assert_eq!(data, [f64::from(0.1f32); 8]);
+
+    let (data, samples, size) = read_proto_bytes("f64_const", float64).unwrap();
+    assert_eq!((samples, size), (2, 4));
+    assert_eq!(data, [0.1; 8]);
+}
+
+#[test]
+fn test_read_tensorflow_short_values_repeat_last() {
+    // shape=[2, 3] with float_val = [1, 2, 0.1]
+    let float32 = &[
+        0x08, 0x01, 0x12, 0x08, 0x12, 0x02, 0x08, 0x02, 0x12, 0x02, 0x08, 0x03, 0x2a, 0x0c, 0x00,
+        0x00, 0x80, 0x3f, 0x00, 0x00, 0x00, 0x40, 0xcd, 0xcc, 0xcc, 0x3d,
+    ];
+    // shape=[2, 3] with double_val = [1, 2, 0.1]
+    let float64 = &[
+        0x08, 0x02, 0x12, 0x08, 0x12, 0x02, 0x08, 0x02, 0x12, 0x02, 0x08, 0x03, 0x32, 0x18, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40,
+        0x9a, 0x99, 0x99, 0x99, 0x99, 0x99, 0xb9, 0x3f,
+    ];
+
+    let (data, samples, size) = read_proto_bytes("f32_short", float32).unwrap();
+    let last = f64::from(0.1f32);
+    assert_eq!((samples, size), (2, 3));
+    assert_eq!(data, [1.0, 2.0, last, last, last, last]);
+
+    let (data, samples, size) = read_proto_bytes("f64_short", float64).unwrap();
+    assert_eq!((samples, size), (2, 3));
+    assert_eq!(data, [1.0, 2.0, 0.1, 0.1, 0.1, 0.1]);
+}
+
+#[test]
+fn test_tensorflow_too_many_values_fails() {
+    // shape=[2] with float_val = [1, 2, 3]
+    let float32 = &[
+        0x08, 0x01, 0x12, 0x04, 0x12, 0x02, 0x08, 0x02, 0x2a, 0x0c, 0x00, 0x00, 0x80, 0x3f, 0x00,
+        0x00, 0x00, 0x40, 0x00, 0x00, 0x40, 0x40,
+    ];
+    let err = read_proto_bytes("f32_too_many", float32).unwrap_err();
+    assert!(err.to_string().contains("float_val length mismatch"));
+
+    let temp_path = "/tmp/test_tensorflow_f64_too_many.pb";
+    create_tensorflow_file_double_val(temp_path, &[1.0, 2.0, 3.0], &[2]).unwrap();
+    let err = read_tensorflow_batch(temp_path).unwrap_err();
+    fs::remove_file(temp_path).unwrap();
+    assert!(err.to_string().contains("double_val length mismatch"));
+}
+
+#[test]
+fn test_tensorflow_no_values_fails() {
+    // shape=[2] and no values at all
+    let float32 = &[0x08, 0x01, 0x12, 0x04, 0x12, 0x02, 0x08, 0x02];
+    let err = read_proto_bytes("f32_no_values", float32).unwrap_err();
+    assert!(err.to_string().contains("float_val are empty"));
+
+    let temp_path = "/tmp/test_tensorflow_f64_no_values.pb";
+    create_tensorflow_file_double_val(temp_path, &[], &[2]).unwrap();
+    let err = read_tensorflow_batch(temp_path).unwrap_err();
+    fs::remove_file(temp_path).unwrap();
+    assert!(err.to_string().contains("double_val are empty"));
+}
+
+#[test]
+fn test_tensorflow_float32_content_size_mismatch_fails() {
+    // shape=[2] with tensor_content holding a single float32
+    let proto = &[
+        0x08, 0x01, 0x12, 0x04, 0x12, 0x02, 0x08, 0x02, 0x22, 0x04, 0x00, 0x00, 0x80, 0x3f,
+    ];
+    let err = read_proto_bytes("f32_size_mismatch", proto).unwrap_err();
+    assert!(err.to_string().contains("expected 8 bytes, got 4"));
+}
+
+#[test]
+fn test_tensorflow_huge_shape_with_one_value_fails() {
+    // 2^30 * 2^30 f64 values need 2^63 bytes, more than any allocation can hold.
+    let temp_path = "/tmp/test_tensorflow_huge_shape.pb";
+    create_tensorflow_file_double_val(temp_path, &[1.0], &[1 << 30, 1 << 30]).unwrap();
+    let result = read_tensorflow_batch(temp_path);
+    fs::remove_file(temp_path).unwrap();
+    assert!(matches!(
+        result,
+        Err(qdp_core::MahoutError::MemoryAllocation(_))
+    ));
 }

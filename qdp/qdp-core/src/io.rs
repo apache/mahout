@@ -288,7 +288,7 @@ pub type ParquetBlockReader = crate::readers::ParquetStreamingReader;
 
 /// Reads batch data from a TensorFlow TensorProto file.
 ///
-/// Supports Float64 tensors with shape [batch_size, feature_size] or [n].
+/// Supports Float32 and Float64 tensors with shape [batch_size, feature_size] or [n].
 /// Prefers tensor_content for efficient parsing, but still requires one copy to Vec<f64>.
 ///
 /// # Byte Order
