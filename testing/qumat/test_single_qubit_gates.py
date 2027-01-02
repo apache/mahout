@@ -787,6 +787,31 @@ class TestPhaseGate:
             f"got probability {prob:.4f}"
         )
 
+    def test_phase_pi_over_two_sign_is_positive(self, backend_name):
+        """P(pi/2) adds +pi/2, not -pi/2.
+
+        H-P(pi/2)-T-T-H accumulates pi/2 + pi/4 + pi/4 = pi and ends in |1>.
+        If the sign were inverted the phases would cancel to |0>.
+        """
+        backend_config = get_backend_config(backend_name)
+        qumat = Circuit(backend_config)
+        qumat.create_empty_circuit(num_qubits=1)
+
+        qumat.apply_hadamard_gate(0)
+        qumat.apply_phase_gate(0, math.pi / 2)
+        qumat.apply_t_gate(0)
+        qumat.apply_t_gate(0)
+        qumat.apply_hadamard_gate(0)
+
+        results = qumat.execute_circuit()
+        prob = get_state_probability(
+            results, "1", num_qubits=1, backend_name=backend_name
+        )
+        assert prob > 0.95, (
+            f"Backend: {backend_name}, expected |1> after H-P(pi/2)-T-T-H, "
+            f"got probability {prob:.4f}"
+        )
+
 
 @pytest.mark.parametrize(
     "phase_applications",

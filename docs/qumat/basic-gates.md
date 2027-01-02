@@ -63,7 +63,7 @@ The T-Gate applies a **π/4 phase shift** to the qubit. It is essential for quan
 - $$T|1\rangle = e^{i\pi/4} |1\rangle$$
 
 ## Phase Gate (P Gate)
-The Phase gate applies a phase shift $\lambda$ to the $|1\rangle$ state and leaves $|0\rangle$ unchanged. Unlike the rotation gates, it is not a rotation about a fixed axis; $P(\pi) = Z$ and $P(\pi/2)$ equals the S-Gate up to a global phase.
+The Phase gate applies a phase shift $\lambda$ to the $|1\rangle$ state and leaves $|0\rangle$ unchanged. It equals $R_z(\lambda)$ up to a global phase (so it is a rotation about the Z axis), with $P(\pi) = Z$ and $P(\pi/2) = S$.
 
 $$P(\lambda)|0\rangle = |0\rangle,\quad P(\lambda)|1\rangle = e^{i\lambda}|1\rangle$$
 
