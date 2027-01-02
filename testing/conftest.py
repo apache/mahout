@@ -109,21 +109,11 @@ def pytest_collection_modifyitems(config, items):
         "importable but linked against CUDA stubs, or no GPU is present."
     )
 
-    # Tests that work without _qdp (PyTorch reference backend tests).
-    _NO_QDP_OK = {
-        "test_torch_ref.py",
-        "test_device_selection.py",
-        "test_benchmark_utils.py",
-        "test_benchmark_cli_validation.py",
-    }
-
     for item in items:
         is_gpu = "gpu" in item.keywords
 
         fspath_norm = str(item.fspath).replace("\\", "/")
-        needs_qdp = "testing/qdp/" in fspath_norm and not any(
-            name in fspath_norm for name in _NO_QDP_OK
-        )
+        needs_qdp = "testing/qdp/" in fspath_norm
 
         if not _QDP_AVAILABLE:
             # No extension at all: skip GPU tests and everything needing _qdp.
