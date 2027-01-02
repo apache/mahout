@@ -936,7 +936,9 @@ class Circuit:
         P(0) = (1 + |⟨ψ|φ⟩|²) / 2
 
         P(0) is at least 1/2 for two separate states, so a measured value below
-        1/2 is shot noise and gives an overlap of 0.0.
+        1/2 is shot noise and gives an overlap of 0.0. Estimates below zero are
+        clamped, so the average for orthogonal states is slightly above 0 (about
+        0.01 with 1000 shots).
 
         If ``shots`` is missing or ``None`` in the backend options, the swap test
         runs with 1000 shots (a standard error of at most about 0.03) instead of
