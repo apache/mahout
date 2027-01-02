@@ -52,6 +52,7 @@ def _build_every_gate(qc: Circuit) -> None:
     qc.apply_cz_gate(2, 1)
     qc.apply_t_gate(2)
     qc.apply_s_gate(0)  # after rx: qubit 0 is in superposition, so the phase shows
+    qc.apply_phase_gate(2, 0.5)
     qc.apply_rz_gate(1, -0.4)
     qc.apply_toffoli_gate(0, 1, 2)
     qc.apply_pauli_z_gate(0)
@@ -90,6 +91,17 @@ def test_s_gate_phase_is_plus_i():
     qc.create_empty_circuit(num_qubits=1)
     qc.apply_hadamard_gate(0)
     qc.apply_s_gate(0)
+
+    expected = np.array([1, 1j]) / math.sqrt(2)
+    _assert_same_state(qc.get_final_state_vector(), expected)
+
+
+def test_phase_gate_pi_over_two_matches_s():
+    """P(pi/2) maps |+> to (|0> + i|1>)/sqrt(2), matching S."""
+    qc = Circuit(backend="qdp")
+    qc.create_empty_circuit(num_qubits=1)
+    qc.apply_hadamard_gate(0)
+    qc.apply_phase_gate(0, math.pi / 2)
 
     expected = np.array([1, 1j]) / math.sqrt(2)
     _assert_same_state(qc.get_final_state_vector(), expected)

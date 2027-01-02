@@ -153,6 +153,15 @@ def apply_t_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
     circuit.t(qubit_index)
 
 
+def apply_phase_gate(
+    circuit: qiskit.QuantumCircuit,
+    qubit_index: int,
+    angle: float | str | qiskit.circuit.Parameter,
+) -> None:
+    param = qiskit.circuit.Parameter(angle) if isinstance(angle, str) else angle
+    circuit.p(param, qubit_index)
+
+
 def apply_s_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
     # Apply an S gate (phase gate, sqrt(Z)) on the specified qubit
     circuit.s(qubit_index)

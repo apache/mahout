@@ -656,6 +656,25 @@ class Circuit:
         self._validate_qubit_index(qubit_index)
         self._ir.append("s", qubit_index)
 
+    def apply_phase_gate(self, qubit_index: int, angle: float | str) -> None:
+        """Apply a Phase gate (P gate) to the specified qubit.
+
+        Applies a phase shift of ``angle`` to the |1> state and leaves |0>
+        unchanged: ``P(lambda)|0> = |0>``, ``P(lambda)|1> = e^{i*lambda}|1>``.
+        The angle can be a static value or a parameter name for parameterized
+        circuits.
+
+        :param qubit_index: Index of the qubit.
+        :type qubit_index: int
+        :param angle: Phase angle in radians, or a parameter name.
+        :type angle: float | str
+        :raises RuntimeError: If the circuit has not been initialized.
+        """
+        self._ensure_circuit_initialized()
+        self._validate_qubit_index(qubit_index)
+        self._handle_parameter(angle)
+        self._ir.append("phase", qubit_index, angle)
+
     def execute_circuit(
         self, parameter_values: Mapping[str, float] | None = None
     ) -> Any:
