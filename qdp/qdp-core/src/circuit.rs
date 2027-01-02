@@ -93,6 +93,20 @@ fn t_gate() -> Matrix2 {
     ]
 }
 
+/// T-dagger = diag(1, e^{-i*pi/4}), the inverse of the T gate.
+fn tdg_gate() -> Matrix2 {
+    [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        FRAC_PI_4.cos(),
+        -FRAC_PI_4.sin(),
+    ]
+}
+
 fn rx(angle: f64) -> Matrix2 {
     let (s, c) = (angle / 2.0).sin_cos();
     [c, 0.0, 0.0, -s, 0.0, -s, c, 0.0]
@@ -183,6 +197,10 @@ pub fn lower(op: &GateOp) -> Result<Primitive> {
         "s" => {
             expect(op, 1, 0)?;
             unitary(op, S_GATE)
+        }
+        "tdg" => {
+            expect(op, 1, 0)?;
+            unitary(op, tdg_gate())
         }
         "rx" => {
             expect(op, 1, 1)?;
@@ -308,6 +326,7 @@ mod tests {
             op("hadamard", &[0], &[]),
             op("t", &[0], &[]),
             op("s", &[0], &[]),
+            op("tdg", &[0], &[]),
             op("rx", &[0], &[0.37]),
             op("ry", &[0], &[-1.2]),
             op("rz", &[0], &[2.5]),

@@ -158,6 +158,11 @@ def apply_s_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
     circuit.s(qubit_index)
 
 
+def apply_tdg_gate(circuit: qiskit.QuantumCircuit, qubit_index: int) -> None:
+    # Apply a T-dagger gate (inverse of T) on the specified qubit
+    circuit.tdg(qubit_index)
+
+
 def execute_circuit(
     circuit: qiskit.QuantumCircuit,
     backend: AerSimulator,

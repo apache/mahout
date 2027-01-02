@@ -145,6 +145,10 @@ def apply_s_gate(circuit: CircuitLike, qubit_index: int) -> None:
     circuit.s(qubit_index)
 
 
+def apply_tdg_gate(circuit: CircuitLike, qubit_index: int) -> None:
+    circuit.ti(qubit_index)
+
+
 def execute_circuit(
     circuit: CircuitLike,
     backend: BraketBackend,

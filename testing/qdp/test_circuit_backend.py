@@ -52,6 +52,7 @@ def _build_every_gate(qc: Circuit) -> None:
     qc.apply_cz_gate(2, 1)
     qc.apply_t_gate(2)
     qc.apply_s_gate(0)  # after rx: qubit 0 is in superposition, so the phase shows
+    qc.apply_tdg_gate(0)
     qc.apply_rz_gate(1, -0.4)
     qc.apply_toffoli_gate(0, 1, 2)
     qc.apply_pauli_z_gate(0)
@@ -92,6 +93,17 @@ def test_s_gate_phase_is_plus_i():
     qc.apply_s_gate(0)
 
     expected = np.array([1, 1j]) / math.sqrt(2)
+    _assert_same_state(qc.get_final_state_vector(), expected)
+
+
+def test_tdg_gate_phase_is_minus_pi_over_4():
+    """T-dagger maps |+> to (|0> + e^{-i*pi/4}|1>)/sqrt(2), opposite to T."""
+    qc = Circuit(backend="qdp")
+    qc.create_empty_circuit(num_qubits=1)
+    qc.apply_hadamard_gate(0)
+    qc.apply_tdg_gate(0)
+
+    expected = np.array([1, np.exp(-1j * math.pi / 4)]) / math.sqrt(2)
     _assert_same_state(qc.get_final_state_vector(), expected)
 
 
