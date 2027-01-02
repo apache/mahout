@@ -935,10 +935,14 @@ class Circuit:
         The swap test measures P(ancilla=0), related to overlap as:
         P(0) = (1 + |⟨ψ|φ⟩|²) / 2
 
-        For certain states (especially identical excited states), global phase
-        effects may cause the ancilla to measure predominantly |1⟩ instead of |0⟩.
-        This method handles both cases by taking the measurement probability
-        closer to 1.
+        P(0) is at least 1/2 for two separate states, so a measured value below
+        1/2 is shot noise and gives an overlap of 0.0. Estimates below zero are
+        clamped, so the average for orthogonal states is slightly above 0 (about
+        0.01 with 1000 shots).
+
+        If ``shots`` is missing or ``None`` in the backend options, the swap test
+        runs with 1000 shots (a standard error of at most about 0.03) instead of
+        the backends' default of one, which cannot estimate a probability.
 
         :param qubit1: Index of the first qubit containing state |ψ⟩.
         :type qubit1: int
@@ -954,12 +958,17 @@ class Circuit:
         """
         # Perform the swap test
         self.swap_test(ancilla_qubit, qubit1, qubit2)
-        results = self.execute_circuit()
+        options = self.backend_config["backend_options"]
+        if options.get("shots") is None:
+            self.backend_config["backend_options"] = {**options, "shots": 1000}
+        try:
+            results = self.execute_circuit()
+        finally:
+            self.backend_config["backend_options"] = options
 
         # Calculate the probability of measuring ancilla in |0> state
         prob_zero = self.calculate_prob_zero(results, ancilla_qubit)
-        prob_zero_or_one = max(prob_zero, 1 - prob_zero)
-        overlap_squared = 2 * prob_zero_or_one - 1
+        overlap_squared = 2 * prob_zero - 1
         overlap_squared = max(0.0, min(1.0, overlap_squared))
 
         return overlap_squared
